@@ -10,14 +10,12 @@ const categoryStyles = {
   other: "from-slate-600 to-slate-500",
 };
 
-export default function EventCard({ event, onBooked }) {
+export default function EventCard({ event }) {
   const [tickets, setTickets] = useState(1);
   const navigate = useNavigate();
 
   const started = new Date(event.starts_at) <= new Date();
   const soldOut = event.seats_available === 0;
-  const disabled = started || soldOut || submitting;
-
   const proceedToCheckout = () => {
     navigate(`/checkout/${event.id}`, { state: { event, tickets } });
   };
