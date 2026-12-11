@@ -1,0 +1,96 @@
+import jwt
+
+from tests.helpers import auth_headers, login_token, register_user
+
+
+async def test_register_creates_user_without_leaking_password(client):
+    response = await register_user(client, "newuser@example.com", "Sup3rSecret!")
+    assert response.status_code == 201
+    body = response.json()
+    assert body["email"] == "newuser@example.com"
+    assert body["role"] == "user"
+    assert "id" in body
+    assert "created_at" in body
+    assert "password" not in body
+    assert "password_hash" not in body
+
+
+async def test_register_normalizes_email_case_and_whitespace(client):
+    response = await register_user(client, "  MixedCase@Example.COM ", "Sup3rSecret!")
+    assert response.status_code == 201
+    assert response.json()["email"] == "mixedcase@example.com"
+
+
+async def test_register_rejects_duplicate_email(client):
+    first = await register_user(client, "duplicate@example.com", "Sup3rSecret!")
+    assert first.status_code == 201
+    second = await register_user(client, "DUPLICATE@example.com", "Sup3rSecret!")
+    assert second.status_code == 409
+    assert second.json()["detail"] == "Email is already registered"
+
+
+async def test_register_rejects_invalid_email(client):
+    response = await register_user(client, "not-an-email", "Sup3rSecret!")
+    assert response.status_code == 422
+
+
+async def test_register_rejects_short_password(client):
+    response = await register_user(client, "short@example.com", "Ab1")
+    assert response.status_code == 422
+
+
+async def test_register_rejects_password_without_digit(client):
+    response = await register_user(client, "nodigit@example.com", "OnlyLetters!")
+    assert response.status_code == 422
+
+
+async def test_register_rejects_password_without_letter(client):
+    response = await register_user(client, "noletter@example.com", "12345678")
+    assert response.status_code == 422
+
+
+async def test_login_returns_jwt_with_expected_claims(client, user_credentials):
+    token = await login_token(client, user_credentials["email"], user_credentials["password"])
+    claims = jwt.decode(token, options={"verify_signature": False})
+    assert claims["role"] == "user"
+    assert claims["sub"].isdigit()
+    assert claims["exp"] > claims["iat"]
+
+
+async def test_login_succeeds_with_differently_cased_email(client, user_credentials):
+    token = await login_token(client, user_credentials["email"].upper(), user_credentials["password"])
+    assert isinstance(token, str) and len(token) > 20
+
+
+async def test_login_rejects_wrong_password(client, user_credentials):
+    response = await client.post(
+        "/api/auth/login",
+        json={"email": user_credentials["email"], "password": "WrongPass1"},
+    )
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid email or password"
+
+
+async def test_login_rejects_unknown_email(client):
+    response = await client.post(
+        "/api/auth/login",
+        json={"email": "ghost@example.com", "password": "Sup3rSecret!"},
+    )
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid email or password"
+
+
+async def test_protected_route_requires_token(client):
+    response = await client.get("/api/bookings/me")
+    assert response.status_code == 401
+
+
+async def test_protected_route_rejects_malformed_authorization_header(client):
+    response = await client.get("/api/bookings/me", headers={"Authorization": "not-a-bearer"})
+    assert response.status_code == 401
+
+
+async def test_valid_token_grants_access(client, user_token):
+    response = await client.get("/api/bookings/me", headers=auth_headers(user_token))
+    assert response.status_code == 200
+    assert response.json() == []
