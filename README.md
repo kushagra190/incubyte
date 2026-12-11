@@ -109,6 +109,10 @@ Edit `.env` and set a real `DATABASE_URL` and a strong random `SECRET_KEY` (32+ 
 
 The API listens on `http://localhost:8000` (interactive docs at `/docs`). Tables are also auto-created on application startup.
 
+### Google Sign-In
+
+To enable Google sign-in locally, create an OAuth 2.0 **Web application** client in Google Cloud Console. Add `http://localhost:5173` and `http://127.0.0.1:5173` as authorized JavaScript origins. Set the same client ID in `backend/.env` as `GOOGLE_CLIENT_ID` and in `frontend/.env` as `VITE_GOOGLE_CLIENT_ID`, then restart both servers. The backend verifies Google's signed ID token and verified email before creating or signing in the account. No Google client secret is needed for this ID-token flow.
+
 ### Frontend
 
 ```powershell

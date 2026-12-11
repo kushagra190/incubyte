@@ -2,7 +2,13 @@ from fastapi import APIRouter, status
 
 from app.models.user import User
 from app.routers.deps import SessionDep
-from app.schemas.auth import LoginRequest, RegisterRequest, TokenResponse, UserResponse
+from app.schemas.auth import (
+    GoogleLoginRequest,
+    LoginRequest,
+    RegisterRequest,
+    TokenResponse,
+    UserResponse,
+)
 from app.services import auth_service
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -16,3 +22,8 @@ async def register(data: RegisterRequest, session: SessionDep) -> User:
 @router.post("/login", response_model=TokenResponse)
 async def login(data: LoginRequest, session: SessionDep) -> TokenResponse:
     return await auth_service.login(session, data)
+
+
+@router.post("/google", response_model=TokenResponse)
+async def google_login(data: GoogleLoginRequest, session: SessionDep) -> TokenResponse:
+    return await auth_service.google_login(session, data)

@@ -33,6 +33,12 @@ export function AuthProvider({ children }) {
     setToken(data.access_token);
   };
 
+  const loginWithGoogle = async (credential) => {
+    const { data } = await api.post("/auth/google", { credential });
+    localStorage.setItem("token", data.access_token);
+    setToken(data.access_token);
+  };
+
   const register = async (email, password) => {
     await api.post("/auth/register", { email, password });
     await login(email, password);
@@ -43,7 +49,16 @@ export function AuthProvider({ children }) {
     setToken(null);
   };
 
-  const value = { token, claims, isAuthenticated, isAdmin, login, register, logout };
+  const value = {
+    token,
+    claims,
+    isAuthenticated,
+    isAdmin,
+    login,
+    loginWithGoogle,
+    register,
+    logout,
+  };
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

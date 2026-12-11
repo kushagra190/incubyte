@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173"
     rate_limit_requests: int = 10
     rate_limit_window_seconds: int = 60
+    google_client_id: str = ""
 
     @field_validator("secret_key")
     @classmethod

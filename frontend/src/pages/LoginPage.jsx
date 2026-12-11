@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import GoogleSignInButton from "../components/GoogleSignInButton";
 import { inputClass, primaryButtonClass } from "../utils/ui";
 
 export default function LoginPage() {
-  const { login, isAuthenticated } = useAuth();
+  const { login, loginWithGoogle, isAuthenticated } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [email, setEmail] = useState("");
@@ -14,9 +15,12 @@ export default function LoginPage() {
 
   useEffect(() => {
     if (isAuthenticated) {
-      navigate("/", { replace: true });
+      navigate(location.state?.from?.pathname ?? "/", {
+        replace: true,
+        state: location.state?.from?.state,
+      });
     }
-  }, [isAuthenticated, navigate]);
+  }, [isAuthenticated, location.state, navigate]);
 
   const submit = async (event) => {
     event.preventDefault();
@@ -30,6 +34,22 @@ export default function LoginPage() {
       });
     } catch (requestError) {
       setError(requestError.response?.data?.detail ?? "Login failed, please try again");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const submitGoogleCredential = async (credential) => {
+    setSubmitting(true);
+    setError(null);
+    try {
+      await loginWithGoogle(credential);
+      navigate(location.state?.from?.pathname ?? "/", {
+        replace: true,
+        state: location.state?.from?.state,
+      });
+    } catch (requestError) {
+      setError(requestError.response?.data?.detail ?? "Google sign-in failed, please try again");
     } finally {
       setSubmitting(false);
     }
@@ -59,13 +79,19 @@ export default function LoginPage() {
             placeholder="Password"
             className={inputClass}
           />
-          {error && (
-            <p className="rounded-lg bg-rose-500/10 px-3 py-2 text-sm text-rose-300">{error}</p>
-          )}
           <button type="submit" disabled={submitting} className={`${primaryButtonClass} w-full`}>
             {submitting ? "Signing in…" : "Sign in"}
           </button>
         </form>
+        <div className="my-5 flex items-center gap-3 text-xs text-slate-500">
+          <span className="h-px flex-1 bg-white/10" />
+          <span>OR</span>
+          <span className="h-px flex-1 bg-white/10" />
+        </div>
+        <GoogleSignInButton onCredential={submitGoogleCredential} disabled={submitting} />
+        {error && (
+          <p className="mt-3 rounded-lg bg-rose-500/10 px-3 py-2 text-sm text-rose-300">{error}</p>
+        )}
         <p className="mt-4 text-sm text-slate-400">
           No account?{" "}
           <Link to="/register" className="text-violet-300 transition hover:text-violet-200">

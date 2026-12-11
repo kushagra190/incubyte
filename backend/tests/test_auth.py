@@ -1,5 +1,7 @@
 import jwt
 
+from app.core.config import get_settings
+from app.services import auth_service
 from tests.helpers import auth_headers, login_token, register_user
 
 
@@ -78,6 +80,70 @@ async def test_login_rejects_unknown_email(client):
     )
     assert response.status_code == 401
     assert response.json()["detail"] == "Invalid email or password"
+
+
+async def test_google_login_verifies_identity_and_creates_account(client, monkeypatch):
+    settings = get_settings()
+    monkeypatch.setattr(settings, "google_client_id", "test-google-client-id")
+    monkeypatch.setattr(
+        auth_service.id_token,
+        "verify_oauth2_token",
+        lambda credential, request, audience: {
+            "email": "GoogleUser@example.com",
+            "email_verified": True,
+            "sub": "google-user-id",
+        },
+    )
+
+    response = await client.post("/api/auth/google", json={"credential": "google-id-token"})
+
+    assert response.status_code == 200
+    claims = jwt.decode(response.json()["access_token"], options={"verify_signature": False})
+    assert claims["role"] == "user"
+    bookings = await client.get(
+        "/api/bookings/me", headers=auth_headers(response.json()["access_token"])
+    )
+    assert bookings.status_code == 200
+
+
+async def test_google_login_rejects_unverified_email(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "google_client_id", "test-google-client-id")
+    monkeypatch.setattr(
+        auth_service.id_token,
+        "verify_oauth2_token",
+        lambda credential, request, audience: {
+            "email": "unverified@example.com",
+            "email_verified": False,
+        },
+    )
+
+    response = await client.post("/api/auth/google", json={"credential": "google-id-token"})
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Google account must have a verified email"
+
+
+async def test_google_login_rejects_invalid_id_token(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "google_client_id", "test-google-client-id")
+
+    def reject_token(credential, request, audience):
+        raise ValueError("Invalid token")
+
+    monkeypatch.setattr(auth_service.id_token, "verify_oauth2_token", reject_token)
+
+    response = await client.post("/api/auth/google", json={"credential": "invalid"})
+
+    assert response.status_code == 401
+    assert response.json()["detail"] == "Invalid Google credential"
+
+
+async def test_google_login_reports_missing_client_configuration(client, monkeypatch):
+    monkeypatch.setattr(get_settings(), "google_client_id", "")
+
+    response = await client.post("/api/auth/google", json={"credential": "google-id-token"})
+
+    assert response.status_code == 409
+    assert response.json()["detail"] == "Google sign-in is not configured"
 
 
 async def test_protected_route_requires_token(client):
