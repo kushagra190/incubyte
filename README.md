@@ -1,0 +1,189 @@
+# Midnight Velvet — Event Ticket Booking System
+
+A production-grade, security-hardened, full-stack Event Ticket Booking System built for the Incubyte TDD Kata. Guests can browse and search upcoming events, authenticated users can atomically book and cancel tickets, and admins can manage the full event catalog — all wrapped in a dark "Midnight Velvet" indigo/violet aesthetic.
+
+## Features
+
+- Email + password registration and login with Argon2id password hashing and JWT bearer tokens (role claim included).
+- Public upcoming-events dashboard with rich search: name, venue, category, date range, price range, bounded pagination.
+- Atomic ticket booking with row-level locking (`SELECT ... FOR UPDATE`) so concurrent buyers can never oversell an event.
+- Booking management: per-user booking history, owner-only cancellation before event start, automatic seat restoration, double-cancellation protection.
+- Admin panel: create, update, delete events (delete is blocked when bookings exist) and atomically add seats.
+- Hardened HTTP surface: strict validation, CORS allowlist, security headers, rate limiting on auth and booking routes, sanitized error responses.
+
+## Tech Stack
+
+| Layer    | Technology |
+|----------|------------|
+| Backend  | Python 3.14, FastAPI, SQLAlchemy 2.0 (async), asyncpg, Pydantic v2 |
+| Database | PostgreSQL 16 (configurable via `DATABASE_URL`; never in-memory) |
+| Security | argon2-cffi (Argon2id), PyJWT, custom sliding-window rate limiter |
+| Tests    | pytest, pytest-asyncio, httpx (ASGI transport), real PostgreSQL test DB |
+| Frontend | React 18, Vite 6, Tailwind CSS 3, React Router 6, Axios |
+
+## Architecture
+
+```
+backend/
+  app/
+    core/           config (fail-fast env settings), database engine/session, security
+                    (Argon2id + JWT), errors, rate limiter, security-headers middleware
+    models/         SQLAlchemy 2.0 typed models: User, Event, Booking
+    schemas/        Pydantic v2 request/response contracts (strict ints, tz-aware dates)
+    repositories/   Query layer: ORM-only, parameterized, LIKE-escaping, FOR UPDATE locks
+    services/       Business rules: uniqueness, ownership, deadlines, atomic seat math
+    routers/        Thin HTTP layer: auth, events, bookings, deps (current user, RBAC)
+  scripts/          create_tables.py (schema setup), seed_admin.py (admin bootstrap)
+  tests/            85 async integration tests against a real PostgreSQL test database
+frontend/
+  src/
+    api/            Axios client with bearer-token interceptor and 401 handling
+    context/        AuthContext: token persistence, JWT claim decoding, RBAC flags
+    components/     Navbar, EventCard, SearchFilters, AdminEventForm, StatusBadge, ...
+    pages/          Events, Login, Register, MyBookings, Admin
+docs/               test-report.txt (full pytest output), screenshots/
+prompts/            AI session export guide and raw transcripts
+```
+
+Request flow: `Router -> Service (business rules, transactions) -> Repository (ORM queries) -> PostgreSQL`. Responses flow back through Pydantic response models, so internal fields such as `password_hash` can never leak.
+
+## Security Controls
+
+- **Passwords**: Argon2id hashing via argon2-cffi; plaintext never stored; hashes never serialized in responses.
+- **JWT**: HS256 tokens signed with an env-provided secret; startup fails fast when `SECRET_KEY` is missing, shorter than 32 characters, or a well-known weak value. Every protected route validates signature and expiry; admin routes additionally require `role == "admin"`; cancellation enforces booking ownership.
+- **Race safety**: booking and cancellation lock the event/booking rows with `SELECT ... FOR UPDATE` inside a single transaction; seat increments/decrements are atomic; `total_price` is always computed server-side from the event price at booking time.
+- **Injection resistance**: ORM parameterized queries only (zero string-built SQL); LIKE wildcards in search input are escaped; strict Pydantic validation (strict integers, timezone-aware datetimes, bounded lengths, enum categories, bounded pagination).
+- **Transport hardening**: CORS restricted to an explicit origin allowlist with credentials; security headers on every response (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Cache-Control: no-store`); sliding-window rate limiting on `/api/auth/*`, booking, and cancellation endpoints.
+- **Error hygiene**: domain errors map to clean JSON (`{"detail": ...}`); validation errors return a sanitized field/message list; unexpected errors return a generic 500 with no stack traces or SQL text.
+- **Secrets**: no credentials in source control; `.env` is gitignored; `.env.example` ships placeholders only.
+
+## API Reference
+
+| Method | Endpoint | Access | Description |
+|--------|----------|--------|-------------|
+| POST | `/api/auth/register` | Public | Create account (default role `user`); 409 on duplicate email |
+| POST | `/api/auth/login` | Public | Verify credentials; returns JWT with `sub`, `role`, `exp` |
+| GET | `/api/events` | Public | List upcoming events (`limit`, `offset` bounded) |
+| GET | `/api/events/search` | Public | Filter by `name`, `venue`, `category`, `date_from`, `date_to`, `price_min`, `price_max` |
+| POST | `/api/events` | Admin | Create event; 409 on duplicate `event_code` |
+| PUT | `/api/events/{id}` | Admin | Partial update; 409 on duplicate `event_code` |
+| DELETE | `/api/events/{id}` | Admin | Delete event; 409 when bookings exist |
+| POST | `/api/events/{id}/add-seats` | Admin | Atomic seat increment, body `{ "seats": 50 }` |
+| POST | `/api/events/{id}/book` | User | Book tickets, body `{ "tickets": 2 }` |
+| GET | `/api/bookings/me` | User | List the current user's bookings with event details |
+| POST | `/api/bookings/{id}/cancel` | User (owner) | Cancel before event start; restores seats |
+| GET | `/api/health` | Public | Liveness probe |
+
+## Business Rules
+
+1. `event_code` is globally unique on both create and update (409 with a clear message).
+2. `tickets` must be a strict integer between 1 and `seats_available`; failures leave `seats_available` untouched.
+3. Events whose start time has passed cannot be booked and disappear from the upcoming list.
+4. Only the booking owner can cancel, and only before the event starts; cancellation flips status to `cancelled`, returns the seats, and a second cancellation attempt is rejected with 409.
+5. `total_price` is always computed server-side as `ticket_price * tickets` at booking time.
+
+## Getting Started
+
+### Prerequisites
+
+- Python 3.11+ (developed on 3.14)
+- Node.js 18+ and npm
+- PostgreSQL 14+ running locally (or a reachable instance)
+
+### Backend
+
+```powershell
+cd backend
+python -m venv ..\.venv
+..\.venv\Scripts\python.exe -m pip install -r requirements.txt
+copy .env.example .env
+```
+
+Edit `.env` and set a real `DATABASE_URL` and a strong random `SECRET_KEY` (32+ characters), then:
+
+```powershell
+..\.venv\Scripts\python.exe -m scripts.create_tables
+..\.venv\Scripts\python.exe -m scripts.seed_admin
+..\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+```
+
+The API listens on `http://localhost:8000` (interactive docs at `/docs`). Tables are also auto-created on application startup.
+
+### Frontend
+
+```powershell
+cd frontend
+npm install
+npm run dev
+```
+
+The SPA runs on `http://localhost:5173` and proxies `/api` to the backend. Production build: `npm run build`.
+
+## Running the Tests
+
+Tests run against a dedicated PostgreSQL database (`ticket_booking_test` by default, derived from `DATABASE_URL` or overridable via `TEST_DATABASE_URL`). Tables are created automatically and truncated between tests.
+
+```powershell
+cd backend
+..\.venv\Scripts\python.exe -m pytest -v
+```
+
+Latest result: **85 passed in ~28s**. Full output: `docs/test-report.txt`.
+
+## Screenshots
+
+Place UI screenshots in `docs/screenshots/` using these names so the links below resolve:
+
+- `01-home-events.png` — upcoming events dashboard with filters
+- `02-booking.png` — event card booking controls
+- `03-my-bookings.png` — bookings list with cancel action
+- `04-admin-panel.png` — admin event management
+
+## Test-Driven Development Workflow
+
+The backend was built red-green-refactor:
+
+1. **Red** — the full pytest suite (85 tests across auth, RBAC, event CRUD/search, booking, cancellation, and security edge cases) was written against the API contract before the services/routers existed; the first run failed at collection with `ModuleNotFoundError: app.main`.
+2. **Green** — repositories, services, and routers were implemented until the suite passed; this surfaced and fixed a real defect (double transaction begin between the auth dependency and the booking service).
+3. **Refactor** — error taxonomy, escaping helpers, and response contracts were tightened while keeping the suite green.
+
+Concurrency behavior is verified with true parallel requests: two buyers racing for the last seat produce exactly one 201 and one 409, and racing cancellations restore seats exactly once.
+
+## My AI Usage
+
+This project was built in collaboration with **Cline** (Claude, an AI coding agent running inside VS Code), driven end-to-end through natural-language direction.
+
+**How AI was used**
+
+- **Architecture and scaffolding**: the layered FastAPI structure (routers → services → repositories → models), the SQLAlchemy 2.0 async engine/session plumbing, and the React/Vite/Tailwind SPA were scaffolded from a single detailed specification prompt.
+- **TDD loop**: the AI wrote the 85-test pytest suite first (auth, RBAC, CRUD, search, booking, cancellation, security), ran it to a failing state, then implemented the application layer until the suite was green. A real bug was caught by the first green run — a double transaction begin between the auth dependency and the booking service — and fixed by restructuring transaction ownership to the service layer.
+- **Security hardening**: Argon2id hashing, JWT validation, ownership/RBAC checks, `SELECT ... FOR UPDATE` locking, LIKE-pattern escaping, strict Pydantic schemas, CORS allowlist, security headers, rate limiting, and sanitized error responses were all implemented and then verified by dedicated security tests (tampered/expired/forged tokens, SQL-injection and LIKE-wildcard probes, 429 throttling, weak-secret startup failure).
+- **Frontend theming**: the Midnight Velvet palette (night canvases `#090D16/#0F172A/#111827`, indigo→violet→purple gradients) was applied across hero, cards, buttons, badges, and admin accents.
+- **Iterative debugging**: test failures and environment quirks (PostgreSQL credential discovery, dependency compatibility on Python 3.14) were diagnosed from live command output and fixed in place.
+
+**Workflow reflections**
+
+- Writing the tests first forced precise API contracts (status codes, error messages, response shapes) before any implementation existed, which made the green phase mechanical and fast.
+- Running against real PostgreSQL instead of an in-memory database paid off: the row-locking behavior and concurrent-request tests only mean something on a real engine.
+- The most valuable human-in-the-loop moments were reviewing AI-generated validation rules for edge cases (naive datetimes, float ticket counts, LIKE wildcards) and confirming the concurrency tests actually proved mutual exclusion.
+- Raw, unedited AI session exports are stored under `prompts/` per the assessment rules (see `prompts/README.md`).
+
+## Git Workflow and Submission
+
+Commits use conventional messages and credit AI assistance with a trailer:
+
+```powershell
+git init -b main
+git add .
+git commit -m "feat: complete event ticket booking system" -m "Co-authored-by: Cline (AI Assistant) <noreply@anthropic.com>"
+```
+
+Create and verify the submission bundle:
+
+```powershell
+git bundle create event-ticket-booking.bundle --all
+git bundle verify event-ticket-booking.bundle
+```
+
+`git bundle verify` must report the bundle is okay and list all refs; the bundle can be cloned with `git clone event-ticket-booking.bundle`.
+
