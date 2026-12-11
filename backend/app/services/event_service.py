@@ -14,6 +14,13 @@ async def list_upcoming(session: AsyncSession, limit: int, offset: int) -> list[
     return await event_repository.list_upcoming(session, limit, offset)
 
 
+async def get_event(session: AsyncSession, event_id: int) -> Event:
+    event = await event_repository.get_by_id(session, event_id)
+    if event is None:
+        raise NotFoundError("Event not found")
+    return event
+
+
 async def search(
     session: AsyncSession,
     *,

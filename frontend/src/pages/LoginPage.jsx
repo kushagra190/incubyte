@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { inputClass, primaryButtonClass } from "../utils/ui";
 
 export default function LoginPage() {
   const { login, isAuthenticated } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState(null);
@@ -23,7 +24,10 @@ export default function LoginPage() {
     setError(null);
     try {
       await login(email, password);
-      navigate("/");
+      navigate(location.state?.from?.pathname ?? "/", {
+        replace: true,
+        state: location.state?.from?.state,
+      });
     } catch (requestError) {
       setError(requestError.response?.data?.detail ?? "Login failed, please try again");
     } finally {

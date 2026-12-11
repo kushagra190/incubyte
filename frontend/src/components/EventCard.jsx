@@ -1,5 +1,5 @@
 import { useState } from "react";
-import api from "../api/client";
+import { useNavigate } from "react-router-dom";
 import { formatDateTime, formatPrice } from "../utils/format";
 
 const categoryStyles = {
@@ -12,32 +12,14 @@ const categoryStyles = {
 
 export default function EventCard({ event, onBooked }) {
   const [tickets, setTickets] = useState(1);
-  const [submitting, setSubmitting] = useState(false);
-  const [message, setMessage] = useState(null);
+  const navigate = useNavigate();
 
   const started = new Date(event.starts_at) <= new Date();
   const soldOut = event.seats_available === 0;
   const disabled = started || soldOut || submitting;
 
-  const book = async () => {
-    setSubmitting(true);
-    setMessage(null);
-    try {
-      const { data } = await api.post(`/events/${event.id}/book`, { tickets });
-      setMessage({
-        kind: "success",
-        text: `Booked ${data.tickets} ticket(s) for ${formatPrice(data.total_price)}`,
-      });
-      setTickets(1);
-      onBooked?.();
-    } catch (error) {
-      setMessage({
-        kind: "error",
-        text: error.response?.data?.detail ?? "Booking failed, please try again",
-      });
-    } finally {
-      setSubmitting(false);
-    }
+  const proceedToCheckout = () => {
+    navigate(`/checkout/${event.id}`, { state: { event, tickets } });
   };
 
   return (
@@ -96,24 +78,13 @@ export default function EventCard({ event, onBooked }) {
           aria-label="Ticket count"
         />
         <button
-          onClick={book}
-          disabled={disabled}
+          onClick={proceedToCheckout}
+          disabled={started || soldOut}
           className="flex-1 rounded-lg bg-gradient-to-r from-velvet-indigo via-velvet-violet to-velvet-purple px-3 py-2 text-sm font-semibold text-white shadow-velvet transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
         >
-          {started ? "Started" : soldOut ? "Sold Out" : submitting ? "Booking…" : "Book"}
+          {started ? "Started" : soldOut ? "Sold Out" : "Proceed to Pay"}
         </button>
       </div>
-      {message && (
-        <p
-          className={`mt-3 rounded-lg px-3 py-2 text-xs ${
-            message.kind === "success"
-              ? "bg-emerald-500/10 text-emerald-300"
-              : "bg-rose-500/10 text-rose-300"
-          }`}
-        >
-          {message.text}
-        </p>
-      )}
     </article>
   );
 }

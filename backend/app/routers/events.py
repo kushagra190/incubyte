@@ -54,6 +54,11 @@ async def search_events(
     )
 
 
+@router.get("/{event_id}", response_model=EventResponse)
+async def get_event(event_id: int, session: SessionDep):
+    return await event_service.get_event(session, event_id)
+
+
 @router.post("", response_model=EventResponse, status_code=status.HTTP_201_CREATED)
 async def create_event(data: EventCreate, session: SessionDep, admin: AdminUser):
     return await event_service.create_event(session, data)
