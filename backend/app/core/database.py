@@ -1,5 +1,6 @@
 from collections.abc import AsyncIterator
 
+from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase
 
@@ -37,3 +38,34 @@ async def get_session() -> AsyncIterator[AsyncSession]:
     session_factory = get_session_factory()
     async with session_factory() as session:
         yield session
+
+
+async def prepare_database(engine: AsyncEngine) -> None:
+    from app.models import Base
+
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                """
+                DO $$
+                BEGIN
+                    IF EXISTS (SELECT 1 FROM pg_type WHERE typname = 'user_role') THEN
+                        ALTER TYPE user_role ADD VALUE IF NOT EXISTS 'manager';
+                    END IF;
+                END;
+                $$;
+                """
+            )
+        )
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                """
+                ALTER TABLE events
+                ADD COLUMN IF NOT EXISTS created_by_id INTEGER
+                REFERENCES users(id) ON DELETE SET NULL
+                """
+            )
+        )

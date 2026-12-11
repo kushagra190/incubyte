@@ -2,12 +2,20 @@ def auth_headers(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
 
 
-async def register_user(client, email: str, password: str):
-    return await client.post("/api/auth/register", json={"email": email, "password": password})
+async def register_user(
+    client, email: str, password: str, account_type: str = "candidate"
+):
+    return await client.post(
+        "/api/auth/register",
+        json={"email": email, "password": password, "account_type": account_type},
+    )
 
 
-async def login_token(client, email: str, password: str) -> str:
-    response = await client.post("/api/auth/login", json={"email": email, "password": password})
+async def login_token(client, email: str, password: str, account_type: str = "candidate") -> str:
+    response = await client.post(
+        "/api/auth/login",
+        json={"email": email, "password": password, "account_type": account_type},
+    )
     assert response.status_code == 200, response.text
     return response.json()["access_token"]
 

@@ -4,8 +4,9 @@ from decimal import Decimal
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import ConflictError, NotFoundError
+from app.core.errors import ConflictError, ForbiddenError, NotFoundError
 from app.models.event import Event, EventCategory
+from app.models.user import User, UserRole
 from app.repositories import booking_repository, event_repository
 from app.schemas.event import EventCreate, EventUpdate
 
@@ -19,6 +20,15 @@ async def get_event(session: AsyncSession, event_id: int) -> Event:
     if event is None:
         raise NotFoundError("Event not found")
     return event
+
+
+async def list_manageable(session: AsyncSession, manager: User) -> list[Event]:
+    return await event_repository.list_manageable(session, manager)
+
+
+def ensure_manager_owns_event(event: Event, manager: User) -> None:
+    if manager.role != UserRole.admin and event.created_by_id != manager.id:
+        raise ForbiddenError("You can only manage events you created")
 
 
 async def search(
@@ -52,11 +62,11 @@ async def search(
     )
 
 
-async def create_event(session: AsyncSession, data: EventCreate) -> Event:
+async def create_event(session: AsyncSession, data: EventCreate, manager: User) -> Event:
     existing = await event_repository.get_by_event_code(session, data.event_code)
     if existing is not None:
         raise ConflictError("event_code already exists")
-    event = Event(**data.model_dump())
+    event = Event(**data.model_dump(), created_by_id=manager.id)
     session.add(event)
     try:
         await session.commit()
@@ -66,10 +76,13 @@ async def create_event(session: AsyncSession, data: EventCreate) -> Event:
     return event
 
 
-async def update_event(session: AsyncSession, event_id: int, data: EventUpdate) -> Event:
+async def update_event(
+    session: AsyncSession, event_id: int, data: EventUpdate, manager: User
+) -> Event:
     event = await event_repository.get_by_id(session, event_id)
     if event is None:
         raise NotFoundError("Event not found")
+    ensure_manager_owns_event(event, manager)
     changes = data.model_dump(exclude_unset=True)
     new_code = changes.get("event_code")
     if new_code is not None and new_code != event.event_code:
@@ -86,10 +99,11 @@ async def update_event(session: AsyncSession, event_id: int, data: EventUpdate) 
     return event
 
 
-async def delete_event(session: AsyncSession, event_id: int) -> None:
+async def delete_event(session: AsyncSession, event_id: int, manager: User) -> None:
     event = await event_repository.get_by_id(session, event_id)
     if event is None:
         raise NotFoundError("Event not found")
+    ensure_manager_owns_event(event, manager)
     booking_count = await booking_repository.count_for_event(session, event_id)
     if booking_count > 0:
         raise ConflictError("Cannot delete an event with existing bookings")
@@ -101,9 +115,13 @@ async def delete_event(session: AsyncSession, event_id: int) -> None:
         raise ConflictError("Cannot delete an event with existing bookings") from exc
 
 
-async def add_seats(session: AsyncSession, event_id: int, seats: int) -> Event:
-    event = await event_repository.increment_seats(session, event_id, seats)
+async def add_seats(
+    session: AsyncSession, event_id: int, seats: int, manager: User
+) -> Event:
+    event = await event_repository.get_by_id_for_update(session, event_id)
     if event is None:
         raise NotFoundError("Event not found")
+    ensure_manager_owns_event(event, manager)
+    event.seats_available += seats
     await session.commit()
     return event

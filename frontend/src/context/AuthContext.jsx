@@ -19,6 +19,7 @@ export function AuthProvider({ children }) {
   const claims = useMemo(() => (token ? decodeToken(token) : null), [token]);
   const isAuthenticated = Boolean(claims && claims.exp * 1000 > Date.now());
   const isAdmin = isAuthenticated && claims.role === "admin";
+  const isManager = isAuthenticated && claims.role === "manager";
 
   useEffect(() => {
     if (token && !isAuthenticated) {
@@ -27,8 +28,12 @@ export function AuthProvider({ children }) {
     }
   }, [token, isAuthenticated]);
 
-  const login = async (email, password) => {
-    const { data } = await api.post("/auth/login", { email, password });
+  const login = async (email, password, accountType = "candidate") => {
+    const { data } = await api.post("/auth/login", {
+      email,
+      password,
+      account_type: accountType,
+    });
     localStorage.setItem("token", data.access_token);
     setToken(data.access_token);
   };
@@ -39,9 +44,17 @@ export function AuthProvider({ children }) {
     setToken(data.access_token);
   };
 
-  const register = async (email, password) => {
-    await api.post("/auth/register", { email, password });
+  const register = async (email, password, accountType) => {
+    const { data } = await api.post("/auth/register", {
+      email,
+      password,
+      account_type: accountType,
+    });
+    if (data.manager_pending) {
+      return { managerPending: true };
+    }
     await login(email, password);
+    return { managerPending: false };
   };
 
   const logout = () => {
@@ -54,6 +67,7 @@ export function AuthProvider({ children }) {
     claims,
     isAuthenticated,
     isAdmin,
+    isManager,
     login,
     loginWithGoogle,
     register,

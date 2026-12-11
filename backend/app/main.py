@@ -7,11 +7,10 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.core.config import get_settings
-from app.core.database import get_engine
+from app.core.database import get_engine, prepare_database
 from app.core.errors import AppError
 from app.core.middleware import SecurityHeadersMiddleware
 from app.core.rate_limit import RateLimiter, RateLimitMiddleware
-from app.models import Base
 from app.routers import auth, bookings, events
 
 settings = get_settings()
@@ -23,8 +22,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         settings.rate_limit_requests, settings.rate_limit_window_seconds
     )
     engine = get_engine()
-    async with engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
+    await prepare_database(engine)
     yield
     await engine.dispose()
 

@@ -43,37 +43,40 @@ export default function MyBookingsPage() {
     booking.status === "confirmed" && new Date(booking.event.starts_at) > new Date();
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-8">
-      <h1 className="bg-gradient-to-r from-indigo-300 via-violet-300 to-purple-300 bg-clip-text text-2xl font-bold text-transparent">
+    <main className="mx-auto max-w-4xl px-4 py-8 sm:py-12">
+      <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary-text">Your plans</p>
+      <h1 className="mt-2 text-3xl font-semibold tracking-tight text-ink">
         My Bookings
       </h1>
-      {loading && <p className="mt-6 text-sm text-slate-400">Loading bookings…</p>}
+      {loading && <p role="status" className="mt-6 text-sm text-muted">Loading bookings…</p>}
       {error && (
-        <p className="mt-6 rounded-lg bg-rose-500/10 px-4 py-3 text-sm text-rose-300">{error}</p>
+        <p role="alert" className="mt-6 rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger">{error}</p>
       )}
       {!loading && bookings.length === 0 && (
-        <p className="mt-6 text-sm text-slate-400">You have no bookings yet.</p>
+        <p className="mt-6 rounded-2xl border border-line bg-surface px-5 py-8 text-center text-sm text-muted">
+          You have no bookings yet.
+        </p>
       )}
       <div className="mt-6 space-y-4">
         {bookings.map((booking) => (
           <article
             key={booking.id}
-            className="flex flex-col gap-4 rounded-2xl border border-white/10 bg-white/5 p-5 backdrop-blur sm:flex-row sm:items-center sm:justify-between"
+            className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-5 shadow-soft transition-shadow hover:shadow-md sm:flex-row sm:items-center sm:justify-between"
           >
             <div>
               <div className="flex items-center gap-3">
-                <h3 className="text-lg font-semibold text-white">{booking.event.name}</h3>
+                <h3 className="text-lg font-semibold text-ink">{booking.event.name}</h3>
                 <StatusBadge status={booking.status} />
               </div>
-              <p className="mt-1 text-xs uppercase tracking-widest text-slate-500">
+              <p className="mt-1 text-xs uppercase tracking-widest text-muted">
                 {booking.event.event_code}
               </p>
-              <p className="mt-2 text-sm text-slate-300">
+              <p className="mt-2 text-sm text-muted">
                 {booking.event.venue} · {formatDateTime(booking.event.starts_at)}
               </p>
-              <p className="mt-1 text-sm text-slate-400">
+              <p className="mt-1 text-sm text-muted">
                 {booking.tickets} ticket(s) · total{" "}
-                <span className="font-semibold text-violet-300">
+                <span className="font-semibold text-primary-text">
                   {formatPrice(booking.total_price)}
                 </span>{" "}
                 · booked {formatDateTime(booking.booked_at)}
@@ -83,7 +86,7 @@ export default function MyBookingsPage() {
               <button
                 onClick={() => cancel(booking.id)}
                 disabled={cancellingId === booking.id}
-                className="self-start rounded-lg border border-rose-400/30 bg-rose-500/10 px-4 py-2 text-sm font-medium text-rose-300 transition hover:bg-rose-500/20 disabled:cursor-not-allowed disabled:opacity-40 sm:self-center"
+                className="self-start rounded-lg bg-danger-soft px-4 py-2.5 text-sm font-semibold text-danger transition-colors hover:bg-danger hover:text-white disabled:cursor-not-allowed disabled:opacity-50 sm:self-center"
               >
                 {cancellingId === booking.id ? "Cancelling…" : "Cancel"}
               </button>

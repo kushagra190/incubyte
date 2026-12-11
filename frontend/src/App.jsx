@@ -39,15 +39,15 @@ export default function App() {
               <Route
                 path="/admin"
                 element={
-                  <ProtectedRoute adminOnly>
+                  <ProtectedRoute managerOnly>
                     <AdminPage />
                   </ProtectedRoute>
                 }
               />
             </Routes>
           </div>
-          <footer className="border-t border-white/10 py-6 text-center text-xs text-slate-500">
-            Midnight Velvet Tickets · secure event booking
+          <footer className="mt-12 border-t border-line bg-surface py-6 text-center text-xs text-muted">
+            Riwayaat <span aria-hidden="true">·</span> Made for memorable nights
           </footer>
         </div>
       </AuthProvider>

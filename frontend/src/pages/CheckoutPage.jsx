@@ -53,22 +53,22 @@ export default function CheckoutPage() {
   };
 
   if (loading) {
-    return <main className="mx-auto max-w-4xl px-4 py-12 text-slate-400">Loading checkout…</main>;
+    return <main role="status" className="mx-auto max-w-4xl px-4 py-12 text-muted">Loading checkout…</main>;
   }
   if (!event) {
-    return <main className="mx-auto max-w-4xl px-4 py-12 text-rose-300">{error ?? "Event not found"}</main>;
+    return <main role="alert" className="mx-auto max-w-4xl px-4 py-12 text-danger">{error ?? "Event not found"}</main>;
   }
 
   const total = Number(event.ticket_price) * tickets;
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-8">
+    <main className="mx-auto max-w-4xl px-4 py-8 sm:py-12">
       <button onClick={() => navigate(-1)} className={secondaryButtonClass}>← Back</button>
       <div className="mt-6 grid gap-6 md:grid-cols-[1fr_340px]">
-        <form onSubmit={payAndBook} className="rounded-2xl border border-white/10 bg-white/5 p-6">
-          <p className="text-xs uppercase tracking-widest text-violet-300">Secure checkout</p>
-          <h1 className="mt-1 text-2xl font-bold text-white">Payment</h1>
-          <div className="mt-6 grid grid-cols-3 gap-2">
+        <form onSubmit={payAndBook} className="rounded-2xl border border-line bg-surface p-5 shadow-soft sm:p-7">
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary-text">Secure checkout</p>
+          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-ink">Payment</h1>
+          <div className="mt-6 grid grid-cols-1 gap-2 sm:grid-cols-3">
             {[
               ["upi", "UPI"],
               ["card", "Card"],
@@ -78,10 +78,10 @@ export default function CheckoutPage() {
                 type="button"
                 key={value}
                 onClick={() => { setMethod(value); setPaymentValue(""); }}
-                className={`rounded-lg border px-3 py-3 text-sm font-medium ${
+                className={`min-h-11 rounded-lg border px-3 py-3 text-sm font-semibold transition-colors ${
                   method === value
-                    ? "border-violet-400 bg-violet-500/20 text-white"
-                    : "border-white/10 text-slate-300 hover:bg-white/5"
+                    ? "border-primary bg-accent-soft text-primary-text"
+                    : "border-line bg-surface text-muted hover:bg-secondary"
                 }`}
               >
                 {label}
@@ -106,9 +106,9 @@ export default function CheckoutPage() {
               <option>Axis Bank</option>
             </select>
           )}
-          {error && <p className="mt-4 rounded-lg bg-rose-500/10 px-3 py-2 text-sm text-rose-300">{error}</p>}
+          {error && <p role="alert" className="mt-4 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
           {success && (
-            <div className="mt-4 rounded-lg bg-emerald-500/10 px-3 py-3 text-sm text-emerald-300">
+            <div role="status" className="mt-4 rounded-lg bg-success-soft px-3 py-3 text-sm text-success">
               <p>{success}</p>
               <button type="button" onClick={() => navigate("/bookings")} className={`${primaryButtonClass} mt-3`}>
                 View My Bookings
@@ -121,12 +121,12 @@ export default function CheckoutPage() {
             </button>
           )}
         </form>
-        <aside className="h-fit rounded-2xl border border-white/10 bg-night-900 p-5">
-          <p className="text-xs uppercase tracking-widest text-slate-500">{event.event_code}</p>
-          <h2 className="mt-1 text-lg font-semibold text-white">{event.name}</h2>
-          <p className="mt-2 text-sm text-slate-400">{event.venue}</p>
-          <p className="mt-1 text-sm text-slate-400">{formatDateTime(event.starts_at)}</p>
-          <label className="mt-5 block text-sm text-slate-400">
+        <aside className="h-fit rounded-2xl border border-line bg-surface p-5 shadow-soft">
+          <p className="text-xs font-semibold uppercase tracking-widest text-muted">{event.event_code}</p>
+          <h2 className="mt-2 text-xl font-semibold text-ink">{event.name}</h2>
+          <p className="mt-2 text-sm text-muted">{event.venue}</p>
+          <p className="mt-1 text-sm text-muted">{formatDateTime(event.starts_at)}</p>
+          <label className="mt-5 block text-sm font-medium text-ink">
             Tickets
             <input
               type="number"
@@ -137,9 +137,9 @@ export default function CheckoutPage() {
               className={`${inputClass} mt-2`}
             />
           </label>
-          <div className="mt-5 flex justify-between border-t border-white/10 pt-4">
-            <span className="text-sm text-slate-400">Total</span>
-            <strong className="text-lg text-violet-300">{formatPrice(total)}</strong>
+          <div className="mt-5 flex justify-between border-t border-line pt-4">
+            <span className="text-sm text-muted">Total</span>
+            <strong className="text-lg text-primary-text">{formatPrice(total)}</strong>
           </div>
         </aside>
       </div>

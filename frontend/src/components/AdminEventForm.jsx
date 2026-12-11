@@ -61,9 +61,9 @@ export default function AdminEventForm({ initial, onClose, onSaved }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-night-950/80 p-4 backdrop-blur-sm">
-      <div className="w-full max-w-lg rounded-2xl border border-white/10 bg-night-900 p-6 shadow-velvet">
-        <h2 className="bg-gradient-to-r from-indigo-300 via-violet-300 to-purple-300 bg-clip-text text-xl font-bold text-transparent">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/40 p-4">
+      <div className="my-auto w-full max-w-lg rounded-2xl border border-line bg-surface p-6 shadow-panel">
+        <h2 className="text-xl font-bold text-ink">
           {isEdit ? "Edit event" : "Create event"}
         </h2>
         <form onSubmit={submit} className="mt-5 space-y-3">
@@ -77,7 +77,7 @@ export default function AdminEventForm({ initial, onClose, onSaved }) {
             />
             <select value={form.category} onChange={update("category")} className={inputClass}>
               {categories.map((category) => (
-                <option key={category} value={category} className="bg-night-900 capitalize">
+                <option key={category} value={category} className="bg-surface capitalize text-ink">
                   {category}
                 </option>
               ))}
@@ -97,7 +97,7 @@ export default function AdminEventForm({ initial, onClose, onSaved }) {
             placeholder="Venue"
             className={inputClass}
           />
-          <label className="block text-xs text-slate-400">
+          <label className="block text-xs font-medium text-muted">
             Date and time
             <input
               required
@@ -108,7 +108,7 @@ export default function AdminEventForm({ initial, onClose, onSaved }) {
             />
           </label>
           <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block text-xs text-slate-400">
+            <label className="block text-xs font-medium text-muted">
               Ticket price
               <input
                 required
@@ -120,7 +120,7 @@ export default function AdminEventForm({ initial, onClose, onSaved }) {
                 className={`${inputClass} mt-1`}
               />
             </label>
-            <label className="block text-xs text-slate-400">
+            <label className="block text-xs font-medium text-muted">
               Seats available
               <input
                 required
@@ -134,7 +134,7 @@ export default function AdminEventForm({ initial, onClose, onSaved }) {
             </label>
           </div>
           {error && (
-            <p className="rounded-lg bg-rose-500/10 px-3 py-2 text-sm text-rose-300">{error}</p>
+            <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>
           )}
           <div className="flex justify-end gap-2 pt-2">
             <button type="button" onClick={onClose} className={secondaryButtonClass}>

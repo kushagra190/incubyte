@@ -1,11 +1,10 @@
 export const inputClass =
-  "w-full rounded-lg border border-white/10 bg-night-900 px-3 py-2 text-sm text-white placeholder-slate-500 focus:border-violet-400 focus:outline-none";
+  "w-full rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink placeholder:text-muted focus:border-primary focus:outline-none focus:ring-2 focus:ring-accent-soft";
 
 export const primaryButtonClass =
-  "rounded-lg bg-gradient-to-r from-velvet-indigo via-velvet-violet to-velvet-purple px-4 py-2 text-sm font-semibold text-white shadow-velvet transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40";
+  "inline-flex min-h-10 items-center justify-center rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-ink transition-colors duration-150 hover:bg-primary-hover hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50";
 
 export const secondaryButtonClass =
-  "rounded-lg border border-white/10 px-4 py-2 text-sm font-medium text-slate-200 transition hover:bg-white/5";
+  "inline-flex min-h-10 items-center justify-center rounded-lg bg-secondary px-4 py-2 text-sm font-medium text-ink transition-colors duration-150 hover:bg-line focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50";
 
-export const panelClass =
-  "rounded-2xl border border-white/10 bg-white/5 backdrop-blur";
+export const panelClass = "rounded-2xl border border-line bg-surface shadow-soft";

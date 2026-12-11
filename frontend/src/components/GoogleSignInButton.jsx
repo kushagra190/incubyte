@@ -49,7 +49,7 @@ export default function GoogleSignInButton({ onCredential, disabled }) {
 
   if (!clientId) {
     return (
-      <p className="rounded-lg border border-white/10 px-3 py-3 text-center text-xs text-slate-400">
+      <p className="rounded-lg border border-line px-3 py-3 text-center text-xs text-muted">
         Google sign-in needs a Web client ID. Configure VITE_GOOGLE_CLIENT_ID and GOOGLE_CLIENT_ID.
       </p>
     );

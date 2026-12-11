@@ -1,11 +1,11 @@
 export default function StatusBadge({ status }) {
-  const gradient =
+  const style =
     status === "confirmed"
-      ? "from-emerald-600/90 to-teal-600/90"
-      : "from-slate-600/90 to-slate-700/90";
+      ? "bg-success-soft text-success"
+      : "bg-secondary text-muted";
   return (
     <span
-      className={`inline-flex items-center rounded-full bg-gradient-to-r px-2.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-white ${gradient}`}
+      className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold uppercase tracking-wide ${style}`}
     >
       {status}
     </span>

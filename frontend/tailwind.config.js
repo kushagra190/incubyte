@@ -3,19 +3,32 @@ export default {
   theme: {
     extend: {
       colors: {
-        night: {
-          950: "#090D16",
-          900: "#0F172A",
-          800: "#111827",
-        },
-        velvet: {
-          indigo: "#312E81",
-          violet: "#581C87",
-          purple: "#7C3AED",
-        },
+        canvas: "var(--color-canvas)",
+        surface: "var(--color-surface)",
+        ink: "var(--color-ink)",
+        muted: "var(--color-muted)",
+        line: "var(--color-line)",
+        primary: "var(--color-primary)",
+        "primary-hover": "var(--color-primary-hover)",
+        "primary-text": "var(--color-primary-hover)",
+        "primary-ink": "var(--color-primary-ink)",
+        secondary: "var(--color-secondary)",
+        hero: "var(--color-hero)",
+        card: "var(--color-card)",
+        champagne: "var(--color-champagne)",
+        success: "var(--color-success)",
+        "success-soft": "var(--color-success-soft)",
+        danger: "var(--color-danger)",
+        "danger-soft": "var(--color-danger-soft)",
+        "accent-soft": "var(--color-accent-soft)",
       },
       boxShadow: {
-        velvet: "0 10px 40px -12px rgba(124, 58, 237, 0.45)",
+        soft: "var(--shadow-soft)",
+        panel: "var(--shadow-panel)",
+      },
+      fontFamily: {
+        sans: ["DM Sans", "ui-sans-serif", "system-ui", "sans-serif"],
+        display: ["Playfair Display", "Georgia", "serif"],
       },
     },
   },

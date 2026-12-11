@@ -3,11 +3,11 @@ import { useNavigate } from "react-router-dom";
 import { formatDateTime, formatPrice } from "../utils/format";
 
 const categoryStyles = {
-  concert: "from-fuchsia-600 to-purple-600",
-  conference: "from-indigo-600 to-blue-600",
-  sports: "from-emerald-600 to-teal-600",
-  theatre: "from-rose-600 to-pink-600",
-  other: "from-slate-600 to-slate-500",
+  concert: "bg-accent-soft text-primary-text",
+  conference: "bg-secondary text-muted",
+  sports: "bg-success-soft text-success",
+  theatre: "bg-danger-soft text-danger",
+  other: "bg-secondary text-ink",
 };
 
 export default function EventCard({ event }) {
@@ -21,41 +21,41 @@ export default function EventCard({ event }) {
   };
 
   return (
-    <article className="flex flex-col rounded-2xl border border-white/10 bg-white/5 p-5 backdrop-blur transition hover:border-violet-400/40 hover:shadow-velvet">
+    <article className="flex flex-col rounded-2xl border border-line bg-surface p-5 shadow-soft transition duration-200 hover:-translate-y-0.5 hover:border-primary hover:shadow-lg">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-xs uppercase tracking-widest text-slate-500">{event.event_code}</p>
-          <h3 className="mt-1 text-lg font-semibold text-white">{event.name}</h3>
+          <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">{event.event_code}</p>
+          <h3 className="mt-1 text-lg font-semibold leading-snug text-ink">{event.name}</h3>
         </div>
         <span
-          className={`rounded-full bg-gradient-to-r px-2.5 py-0.5 text-xs font-semibold capitalize text-white ${
+          className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${
             categoryStyles[event.category] ?? categoryStyles.other
           }`}
         >
           {event.category}
         </span>
       </div>
-      <dl className="mt-4 space-y-1.5 text-sm text-slate-300">
+      <dl className="mt-5 space-y-2.5 text-sm text-ink">
         <div className="flex justify-between gap-2">
-          <dt className="text-slate-500">Venue</dt>
-          <dd className="text-right">{event.venue}</dd>
+          <dt className="text-muted">Venue</dt>
+          <dd className="max-w-[70%] text-right">{event.venue}</dd>
         </div>
         <div className="flex justify-between gap-2">
-          <dt className="text-slate-500">Date</dt>
+          <dt className="text-muted">Date</dt>
           <dd className="text-right">{formatDateTime(event.starts_at)}</dd>
         </div>
         <div className="flex justify-between gap-2">
-          <dt className="text-slate-500">Price</dt>
-          <dd className="font-semibold text-violet-300">{formatPrice(event.ticket_price)}</dd>
+          <dt className="text-muted">Price</dt>
+          <dd className="font-semibold text-primary-text">{formatPrice(event.ticket_price)}</dd>
         </div>
         <div className="flex items-center justify-between gap-2">
-          <dt className="text-slate-500">Seats</dt>
+          <dt className="text-muted">Seats</dt>
           <dd>
             <span
               className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
                 soldOut
-                  ? "bg-rose-500/20 text-rose-300"
-                  : "bg-gradient-to-r from-velvet-indigo to-velvet-purple text-white"
+                  ? "bg-danger-soft text-danger"
+                  : "bg-secondary text-ink"
               }`}
             >
               {soldOut ? "Sold out" : `${event.seats_available} left`}
@@ -63,7 +63,7 @@ export default function EventCard({ event }) {
           </dd>
         </div>
       </dl>
-      <div className="mt-4 flex items-center gap-2">
+      <div className="mt-5 flex items-center gap-2 border-t border-line pt-4">
         <input
           type="number"
           min="1"
@@ -72,13 +72,13 @@ export default function EventCard({ event }) {
           onChange={(change) =>
             setTickets(Math.max(1, Math.floor(Number(change.target.value)) || 1))
           }
-          className="w-20 rounded-lg border border-white/10 bg-night-900 px-3 py-2 text-sm text-white focus:border-violet-400 focus:outline-none"
+          className="w-20 rounded-lg border border-line bg-surface px-3 py-2.5 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-accent-soft"
           aria-label="Ticket count"
         />
         <button
           onClick={proceedToCheckout}
           disabled={started || soldOut}
-          className="flex-1 rounded-lg bg-gradient-to-r from-velvet-indigo via-velvet-violet to-velvet-purple px-3 py-2 text-sm font-semibold text-white shadow-velvet transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+          className="min-h-10 flex-1 rounded-lg bg-primary px-3 py-2 text-sm font-semibold text-primary-ink transition-colors hover:bg-primary-hover hover:text-white focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50"
         >
           {started ? "Started" : soldOut ? "Sold Out" : "Proceed to Pay"}
         </button>

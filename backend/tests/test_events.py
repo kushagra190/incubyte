@@ -152,6 +152,71 @@ async def test_update_event_requires_admin_role(client, user_token, created_even
     assert response.status_code == 403
 
 
+async def test_approved_manager_can_create_and_update_events(
+    client, admin_token, created_event, event_payload
+):
+    email = "event-manager@example.com"
+    password = "Sup3rSecret!"
+    registration = await register_user(client, email, password, account_type="manager")
+    assert registration.status_code == 201
+    application_id = (
+        await client.get(
+            "/api/auth/manager-applications", headers=auth_headers(admin_token)
+        )
+    ).json()[0]["id"]
+
+    approved = await client.post(
+        f"/api/auth/manager-applications/{application_id}/approve",
+        headers=auth_headers(admin_token),
+    )
+    assert approved.status_code == 204
+    manager_token = await login_token(
+        client, email, password, account_type="manager"
+    )
+
+    create_response = await client.post(
+        "/api/events",
+        json=event_payload(name="Manager-created event"),
+        headers=auth_headers(manager_token),
+    )
+    assert create_response.status_code == 201
+    event_id = create_response.json()["id"]
+    managed_events = await client.get(
+        "/api/events/manage", headers=auth_headers(manager_token)
+    )
+    assert [event["id"] for event in managed_events.json()] == [event_id]
+
+    other_event_update = await client.put(
+        f"/api/events/{created_event['id']}",
+        json={"name": "Another manager's event"},
+        headers=auth_headers(manager_token),
+    )
+    assert other_event_update.status_code == 403
+    assert other_event_update.json()["detail"] == "You can only manage events you created"
+
+    update_response = await client.put(
+        f"/api/events/{event_id}",
+        json={"name": "Manager-updated event"},
+        headers=auth_headers(manager_token),
+    )
+    assert update_response.status_code == 200
+    assert update_response.json()["name"] == "Manager-updated event"
+
+
+async def test_candidate_cannot_approve_manager_applications(client, user_token):
+    response = await client.get(
+        "/api/auth/manager-applications", headers=auth_headers(user_token)
+    )
+    assert response.status_code == 403
+
+
+async def test_candidate_cannot_list_manageable_events(client, user_token):
+    response = await client.get(
+        "/api/events/manage", headers=auth_headers(user_token)
+    )
+    assert response.status_code == 403
+
+
 async def test_delete_event_success(client, admin_token, created_event):
     response = await client.delete(
         f"/api/events/{created_event['id']}", headers=auth_headers(admin_token)

@@ -1,6 +1,6 @@
-# Midnight Velvet — Event Ticket Booking System
+# Riwayaat — Event Ticket Booking System
 
-A production-grade, security-hardened, full-stack Event Ticket Booking System built for the Incubyte TDD Kata. Guests can browse and search upcoming events, authenticated users can atomically book and cancel tickets, and admins can manage the full event catalog — all wrapped in a dark "Midnight Velvet" indigo/violet aesthetic.
+A production-grade, security-hardened, full-stack Event Ticket Booking System built for the Incubyte TDD Kata. Candidates can browse and book events, approved event managers can create and manage their own listings, and admins review manager access and oversee the event catalog.
 
 ## Features
 
@@ -8,7 +8,9 @@ A production-grade, security-hardened, full-stack Event Ticket Booking System bu
 - Public upcoming-events dashboard with rich search: name, venue, category, date range, price range, bounded pagination.
 - Atomic ticket booking with row-level locking (`SELECT ... FOR UPDATE`) so concurrent buyers can never oversell an event.
 - Booking management: per-user booking history, owner-only cancellation before event start, automatic seat restoration, double-cancellation protection.
-- Admin panel: create, update, delete events (delete is blocked when bookings exist) and atomically add seats.
+- Role-based access for candidates, approved event managers, and admins; manager access requires administrator approval.
+- Event manager workspace: create and update owned listings, adjust seats, and delete events without bookings.
+- Admin panel: review manager applications and oversee all events; delete is blocked when bookings exist.
 - Hardened HTTP surface: strict validation, CORS allowlist, security headers, rate limiting on auth and booking routes, sanitized error responses.
 
 ## Tech Stack
@@ -28,13 +30,13 @@ backend/
   app/
     core/           config (fail-fast env settings), database engine/session, security
                     (Argon2id + JWT), errors, rate limiter, security-headers middleware
-    models/         SQLAlchemy 2.0 typed models: User, Event, Booking
+    models/         SQLAlchemy 2.0 typed models: User, Event, Booking, ManagerApplication
     schemas/        Pydantic v2 request/response contracts (strict ints, tz-aware dates)
     repositories/   Query layer: ORM-only, parameterized, LIKE-escaping, FOR UPDATE locks
     services/       Business rules: uniqueness, ownership, deadlines, atomic seat math
     routers/        Thin HTTP layer: auth, events, bookings, deps (current user, RBAC)
   scripts/          create_tables.py (schema setup), seed_admin.py (admin bootstrap)
-  tests/            85 async integration tests against a real PostgreSQL test database
+  tests/            Async integration tests against a real PostgreSQL test database
 frontend/
   src/
     api/            Axios client with bearer-token interceptor and 401 handling
@@ -61,14 +63,18 @@ Request flow: `Router -> Service (business rules, transactions) -> Repository (O
 
 | Method | Endpoint | Access | Description |
 |--------|----------|--------|-------------|
-| POST | `/api/auth/register` | Public | Create account (default role `user`); 409 on duplicate email |
-| POST | `/api/auth/login` | Public | Verify credentials; returns JWT with `sub`, `role`, `exp` |
+| POST | `/api/auth/register` | Public | Create candidate or request manager access (`account_type`); manager requests require approval |
+| POST | `/api/auth/login` | Public | Verify credentials and selected account type; returns JWT with `sub`, `role`, `exp` |
+| GET | `/api/auth/manager-applications` | Admin | List pending manager access requests |
+| POST | `/api/auth/manager-applications/{id}/approve` | Admin | Approve a manager request |
+| DELETE | `/api/auth/manager-applications/{id}` | Admin | Decline a manager request |
 | GET | `/api/events` | Public | List upcoming events (`limit`, `offset` bounded) |
 | GET | `/api/events/search` | Public | Filter by `name`, `venue`, `category`, `date_from`, `date_to`, `price_min`, `price_max` |
-| POST | `/api/events` | Admin | Create event; 409 on duplicate `event_code` |
-| PUT | `/api/events/{id}` | Admin | Partial update; 409 on duplicate `event_code` |
-| DELETE | `/api/events/{id}` | Admin | Delete event; 409 when bookings exist |
-| POST | `/api/events/{id}/add-seats` | Admin | Atomic seat increment, body `{ "seats": 50 }` |
+| GET | `/api/events/manage` | Manager/Admin | List the manager's events; admins see all |
+| POST | `/api/events` | Approved Manager/Admin | Create event; 409 on duplicate `event_code` |
+| PUT | `/api/events/{id}` | Event owner/Admin | Partial update; 409 on duplicate `event_code` |
+| DELETE | `/api/events/{id}` | Event owner/Admin | Delete event; 409 when bookings exist |
+| POST | `/api/events/{id}/add-seats` | Event owner/Admin | Atomic seat increment, body `{ "seats": 50 }` |
 | POST | `/api/events/{id}/book` | User | Book tickets, body `{ "tickets": 2 }` |
 | GET | `/api/bookings/me` | User | List the current user's bookings with event details |
 | POST | `/api/bookings/{id}/cancel` | User (owner) | Cancel before event start; restores seats |
@@ -162,7 +168,7 @@ This project was built in collaboration with **Cline** (Claude, an AI coding age
 - **Architecture and scaffolding**: the layered FastAPI structure (routers → services → repositories → models), the SQLAlchemy 2.0 async engine/session plumbing, and the React/Vite/Tailwind SPA were scaffolded from a single detailed specification prompt.
 - **TDD loop**: the AI wrote the 85-test pytest suite first (auth, RBAC, CRUD, search, booking, cancellation, security), ran it to a failing state, then implemented the application layer until the suite was green. A real bug was caught by the first green run — a double transaction begin between the auth dependency and the booking service — and fixed by restructuring transaction ownership to the service layer.
 - **Security hardening**: Argon2id hashing, JWT validation, ownership/RBAC checks, `SELECT ... FOR UPDATE` locking, LIKE-pattern escaping, strict Pydantic schemas, CORS allowlist, security headers, rate limiting, and sanitized error responses were all implemented and then verified by dedicated security tests (tampered/expired/forged tokens, SQL-injection and LIKE-wildcard probes, 429 throttling, weak-secret startup failure).
-- **Frontend theming**: the Midnight Velvet palette (night canvases `#090D16/#0F172A/#111827`, indigo→violet→purple gradients) was applied across hero, cards, buttons, badges, and admin accents.
+- **Frontend theming**: a warm ivory and burnt orange design system is applied consistently across the event, authentication, booking, checkout, and admin experiences.
 - **Iterative debugging**: test failures and environment quirks (PostgreSQL credential discovery, dependency compatibility on Python 3.14) were diagnosed from live command output and fixed in place.
 
 **Workflow reflections**

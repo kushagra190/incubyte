@@ -36,10 +36,10 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import delete, update
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from app.core.database import get_session
+from app.core.database import get_session, prepare_database
 from app.core.rate_limit import RateLimiter
 from app.main import app
-from app.models import Base, Booking, Event, User, UserRole
+from app.models import Booking, Event, ManagerApplication, User, UserRole
 from tests.helpers import login_token, register_user
 
 
@@ -71,8 +71,7 @@ def create_test_database():
 @pytest_asyncio.fixture
 async def engine():
     test_engine = create_async_engine(os.environ["DATABASE_URL"])
-    async with test_engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
+    await prepare_database(test_engine)
     yield test_engine
     await test_engine.dispose()
 
@@ -85,6 +84,7 @@ async def session_factory(engine):
 @pytest_asyncio.fixture(autouse=True)
 async def clean_tables(session_factory):
     async with session_factory() as session:
+        await session.execute(delete(ManagerApplication))
         await session.execute(delete(Booking))
         await session.execute(delete(Event))
         await session.execute(delete(User))

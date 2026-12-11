@@ -11,6 +11,7 @@ async def test_register_creates_user_without_leaking_password(client):
     body = response.json()
     assert body["email"] == "newuser@example.com"
     assert body["role"] == "user"
+    assert body["manager_pending"] is False
     assert "id" in body
     assert "created_at" in body
     assert "password" not in body
@@ -80,6 +81,34 @@ async def test_login_rejects_unknown_email(client):
     )
     assert response.status_code == 401
     assert response.json()["detail"] == "Invalid email or password"
+
+
+async def test_candidate_cannot_sign_in_using_manager_account_type(client, user_credentials):
+    response = await client.post(
+        "/api/auth/login",
+        json={
+            "email": user_credentials["email"],
+            "password": user_credentials["password"],
+            "account_type": "manager",
+        },
+    )
+    assert response.status_code == 401
+    assert response.json()["detail"] == "This account does not have approved manager access"
+
+
+async def test_manager_signup_waits_for_approval_and_manager_login_is_blocked(client):
+    email = "pending-manager@example.com"
+    password = "Sup3rSecret!"
+    response = await register_user(client, email, password, account_type="manager")
+    assert response.status_code == 201
+    assert response.json()["manager_pending"] is True
+
+    login_response = await client.post(
+        "/api/auth/login",
+        json={"email": email, "password": password, "account_type": "manager"},
+    )
+    assert login_response.status_code == 401
+    assert login_response.json()["detail"] == "Manager account is awaiting admin approval"
 
 
 async def test_google_login_verifies_identity_and_creates_account(client, monkeypatch):

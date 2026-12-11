@@ -5,6 +5,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.event import Event, EventCategory
+from app.models.user import User, UserRole
 
 
 def escape_like_pattern(value: str) -> str:
@@ -36,6 +37,14 @@ async def list_upcoming(session: AsyncSession, limit: int, offset: int) -> list[
         .limit(limit)
         .offset(offset)
     )
+    return list(result.scalars().all())
+
+
+async def list_manageable(session: AsyncSession, manager: User) -> list[Event]:
+    statement = select(Event)
+    if manager.role != UserRole.admin:
+        statement = statement.where(Event.created_by_id == manager.id)
+    result = await session.execute(statement.order_by(Event.starts_at.asc(), Event.id.asc()))
     return list(result.scalars().all())
 
 

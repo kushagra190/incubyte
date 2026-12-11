@@ -55,5 +55,17 @@ async def require_admin(
     return current_user
 
 
+async def require_event_manager(
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> User:
+    if current_user.role not in {UserRole.admin, UserRole.manager}:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Admin privileges required",
+        )
+    return current_user
+
+
 CurrentUser = Annotated[User, Depends(get_current_user)]
 AdminUser = Annotated[User, Depends(require_admin)]
+EventManagerUser = Annotated[User, Depends(require_event_manager)]

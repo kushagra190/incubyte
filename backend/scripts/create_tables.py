@@ -1,13 +1,11 @@
 import asyncio
 
-from app.core.database import get_engine
-from app.models import Base
+from app.core.database import get_engine, prepare_database
 
 
 async def create_tables() -> None:
     engine = get_engine()
-    async with engine.begin() as connection:
-        await connection.run_sync(Base.metadata.create_all)
+    await prepare_database(engine)
     await engine.dispose()
     print("Database tables are ready")
 
