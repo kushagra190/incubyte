@@ -42,6 +42,16 @@ app.add_middleware(
 )
 
 
+@app.get("/", include_in_schema=False)
+async def api_root() -> dict[str, str]:
+    return {
+        "name": app.title,
+        "status": "ok",
+        "docs": "/docs",
+        "health": "/api/health",
+    }
+
+
 @app.exception_handler(AppError)
 async def app_error_handler(request: Request, exc: AppError) -> JSONResponse:
     return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
