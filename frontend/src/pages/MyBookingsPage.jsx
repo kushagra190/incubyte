@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import api from "../api/client";
 import StatusBadge from "../components/StatusBadge";
 import { formatDateTime, formatPrice } from "../utils/format";
 
-export default function MyBookingsPage() {
+export default function MyBookingsPage({ embedded = false }) {
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -43,7 +44,7 @@ export default function MyBookingsPage() {
     booking.status === "confirmed" && new Date(booking.event.starts_at) > new Date();
 
   return (
-    <main className="mx-auto max-w-4xl px-4 py-8 sm:py-12">
+    <main className={embedded ? "" : "mx-auto max-w-4xl px-4 py-8 sm:py-12"}>
       <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary-text">Your plans</p>
       <h1 className="mt-2 text-3xl font-semibold tracking-tight text-ink">
         My Bookings
@@ -71,9 +72,18 @@ export default function MyBookingsPage() {
               <p className="mt-1 text-xs uppercase tracking-widest text-muted">
                 {booking.event.event_code}
               </p>
+              <p className="mt-1 text-xs text-muted">Booking reference: RW-{booking.id}</p>
               <p className="mt-2 text-sm text-muted">
                 {booking.event.venue} · {formatDateTime(booking.event.starts_at)}
               </p>
+              <Link to={`/events/${booking.event.id}`} className="mt-2 inline-flex text-sm font-semibold text-primary-text hover:text-ink">
+                View event details
+              </Link>
+              {booking.status === "confirmed" && (
+                <Link to="/dashboard/tickets" className="ml-4 inline-flex text-sm font-semibold text-primary-text hover:text-ink">
+                  View ticket
+                </Link>
+              )}
               <p className="mt-1 text-sm text-muted">
                 {booking.tickets} ticket(s) · total{" "}
                 <span className="font-semibold text-primary-text">

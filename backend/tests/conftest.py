@@ -39,7 +39,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from app.core.database import get_session, prepare_database
 from app.core.rate_limit import RateLimiter
 from app.main import app
-from app.models import Booking, Event, ManagerApplication, User, UserRole
+from app.models import Booking, Event, ManagerApplication, User, UserRole, WishlistItem
 from tests.helpers import login_token, register_user
 
 
@@ -84,6 +84,7 @@ async def session_factory(engine):
 @pytest_asyncio.fixture(autouse=True)
 async def clean_tables(session_factory):
     async with session_factory() as session:
+        await session.execute(delete(WishlistItem))
         await session.execute(delete(ManagerApplication))
         await session.execute(delete(Booking))
         await session.execute(delete(Event))

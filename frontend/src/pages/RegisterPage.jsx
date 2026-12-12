@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { getRoleHomePath } from "../context/AuthContext";
 import { inputClass, primaryButtonClass } from "../utils/ui";
 
 export default function RegisterPage() {
-  const { register, isAuthenticated } = useAuth();
+  const { register, isAuthenticated, claims } = useAuth();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -16,9 +17,9 @@ export default function RegisterPage() {
 
   useEffect(() => {
     if (isAuthenticated) {
-      navigate("/", { replace: true });
+      navigate(getRoleHomePath(claims?.role), { replace: true });
     }
-  }, [isAuthenticated, navigate]);
+  }, [isAuthenticated, claims?.role, navigate]);
 
   const submit = async (event) => {
     event.preventDefault();
@@ -33,7 +34,7 @@ export default function RegisterPage() {
       if (result.managerPending) {
         setManagerPending(true);
       } else {
-        navigate("/");
+        navigate(result.homePath ?? "/dashboard", { replace: true });
       }
     } catch (requestError) {
       const data = requestError.response?.data;

@@ -1,10 +1,15 @@
 from fastapi import APIRouter
 
-from app.routers.deps import CurrentUser, SessionDep
-from app.schemas.booking import BookingResponse
+from app.routers.deps import CurrentUser, EventManagerUser, SessionDep
+from app.schemas.booking import BookingResponse, ManagerBookingResponse
 from app.services import booking_service
 
 router = APIRouter(prefix="/api/bookings", tags=["bookings"])
+
+
+@router.get("/manage", response_model=list[ManagerBookingResponse])
+async def list_managed_bookings(session: SessionDep, manager: EventManagerUser):
+    return await booking_service.list_manager_bookings(session, manager)
 
 
 @router.get("/me", response_model=list[BookingResponse])

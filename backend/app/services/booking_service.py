@@ -37,6 +37,22 @@ async def list_my_bookings(session: AsyncSession, user: User) -> list[Booking]:
     return await booking_repository.list_for_user(session, user.id)
 
 
+async def list_manager_bookings(session: AsyncSession, manager: User) -> list[dict]:
+    bookings = await booking_repository.list_for_manager(session, manager)
+    return [
+        {
+            "id": booking.id,
+            "tickets": booking.tickets,
+            "total_price": booking.total_price,
+            "status": booking.status,
+            "booked_at": booking.booked_at,
+            "customer_email": booking.user.email,
+            "event": booking.event,
+        }
+        for booking in bookings
+    ]
+
+
 async def cancel_booking(session: AsyncSession, user: User, booking_id: int) -> Booking:
     booking = await booking_repository.get_by_id_for_update(session, booking_id)
     if booking is None:

@@ -3,6 +3,12 @@ import api from "../api/client";
 
 const AuthContext = createContext(null);
 
+export function getRoleHomePath(role) {
+  if (role === "admin") return "/admin";
+  if (role === "manager") return "/manager";
+  return "/dashboard";
+}
+
 function decodeToken(token) {
   try {
     const payloadSegment = token.split(".")[1];
@@ -36,12 +42,14 @@ export function AuthProvider({ children }) {
     });
     localStorage.setItem("token", data.access_token);
     setToken(data.access_token);
+    return decodeToken(data.access_token);
   };
 
   const loginWithGoogle = async (credential) => {
     const { data } = await api.post("/auth/google", { credential });
     localStorage.setItem("token", data.access_token);
     setToken(data.access_token);
+    return decodeToken(data.access_token);
   };
 
   const register = async (email, password, accountType) => {
@@ -53,8 +61,8 @@ export function AuthProvider({ children }) {
     if (data.manager_pending) {
       return { managerPending: true };
     }
-    await login(email, password);
-    return { managerPending: false };
+    const claims = await login(email, password);
+    return { managerPending: false, homePath: getRoleHomePath(claims?.role) };
   };
 
   const logout = () => {

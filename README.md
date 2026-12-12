@@ -9,7 +9,9 @@ A production-grade, security-hardened, full-stack Event Ticket Booking System bu
 - Atomic ticket booking with row-level locking (`SELECT ... FOR UPDATE`) so concurrent buyers can never oversell an event.
 - Booking management: per-user booking history, owner-only cancellation before event start, automatic seat restoration, double-cancellation protection.
 - Role-based access for candidates, approved event managers, and admins; manager access requires administrator approval.
-- Event manager workspace: create and update owned listings, adjust seats, and delete events without bookings.
+- Customer dashboard: booking overview, event discovery, ticket references, persistent wishlist, booking activity, and account details.
+- Event manager workspace: performance overview, owned events, ticket inventory, scoped attendee/booking lists, and booking analytics.
+- Persistent wishlist saved per account; managers can see booking data only for events they own.
 - Admin panel: review manager applications and oversee all events; delete is blocked when bookings exist.
 - Hardened HTTP surface: strict validation, CORS allowlist, security headers, rate limiting on auth and booking routes, sanitized error responses.
 
@@ -30,7 +32,7 @@ backend/
   app/
     core/           config (fail-fast env settings), database engine/session, security
                     (Argon2id + JWT), errors, rate limiter, security-headers middleware
-    models/         SQLAlchemy 2.0 typed models: User, Event, Booking, ManagerApplication
+    models/         SQLAlchemy 2.0 typed models: User, Event, Booking, ManagerApplication, WishlistItem
     schemas/        Pydantic v2 request/response contracts (strict ints, tz-aware dates)
     repositories/   Query layer: ORM-only, parameterized, LIKE-escaping, FOR UPDATE locks
     services/       Business rules: uniqueness, ownership, deadlines, atomic seat math
@@ -42,7 +44,7 @@ frontend/
     api/            Axios client with bearer-token interceptor and 401 handling
     context/        AuthContext: token persistence, JWT claim decoding, RBAC flags
     components/     Navbar, EventCard, SearchFilters, AdminEventForm, StatusBadge, ...
-    pages/          Events, Login, Register, MyBookings, Admin
+    pages/          Public events, customer dashboard, manager workspace, auth, booking, and admin
 docs/               test-report.txt (full pytest output), screenshots/
 prompts/            AI session export guide and raw transcripts
 ```
@@ -65,6 +67,7 @@ Request flow: `Router -> Service (business rules, transactions) -> Repository (O
 |--------|----------|--------|-------------|
 | POST | `/api/auth/register` | Public | Create candidate or request manager access (`account_type`); manager requests require approval |
 | POST | `/api/auth/login` | Public | Verify credentials and selected account type; returns JWT with `sub`, `role`, `exp` |
+| GET | `/api/auth/me` | Authenticated | Return the current account's public fields |
 | GET | `/api/auth/manager-applications` | Admin | List pending manager access requests |
 | POST | `/api/auth/manager-applications/{id}/approve` | Admin | Approve a manager request |
 | DELETE | `/api/auth/manager-applications/{id}` | Admin | Decline a manager request |
@@ -77,7 +80,11 @@ Request flow: `Router -> Service (business rules, transactions) -> Repository (O
 | POST | `/api/events/{id}/add-seats` | Event owner/Admin | Atomic seat increment, body `{ "seats": 50 }` |
 | POST | `/api/events/{id}/book` | User | Book tickets, body `{ "tickets": 2 }` |
 | GET | `/api/bookings/me` | User | List the current user's bookings with event details |
+| GET | `/api/bookings/manage` | Manager/Admin | List bookings for events owned by the manager; admins see all |
 | POST | `/api/bookings/{id}/cancel` | User (owner) | Cancel before event start; restores seats |
+| GET | `/api/wishlist` | Authenticated | List the current user's saved events |
+| POST | `/api/wishlist/{event_id}` | Authenticated | Save an event to the current user's wishlist |
+| DELETE | `/api/wishlist/{event_id}` | Authenticated | Remove an event from the current user's wishlist |
 | GET | `/api/health` | Public | Liveness probe |
 
 ## Business Rules
@@ -138,7 +145,9 @@ cd backend
 ..\.venv\Scripts\python.exe -m pytest -v
 ```
 
-Latest result: **85 passed in ~28s**. Full output: `docs/test-report.txt`.
+The customer dashboard lives at `/dashboard`, the approved manager workspace at `/manager`, and the admin console at `/admin`. Admin sections include the overview, manager access reviews (`/admin/managers`), event oversight (`/admin/events`), platform bookings (`/admin/bookings`), and analytics (`/admin/analytics`). The `wishlist_items` table is created by the existing startup/schema setup. Digital tickets show booking references; QR check-in is not enabled because secure server-side ticket verification is not implemented. Notification delivery and profile editing are also not currently provided by the backend.
+
+The backend tests run against a dedicated PostgreSQL database. Latest full-suite result after the dashboard backend changes: **99 passed**.
 
 ## Screenshots
 

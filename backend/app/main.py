@@ -11,7 +11,7 @@ from app.core.database import get_engine, prepare_database
 from app.core.errors import AppError
 from app.core.middleware import SecurityHeadersMiddleware
 from app.core.rate_limit import RateLimiter, RateLimitMiddleware
-from app.routers import auth, bookings, events
+from app.routers import auth, bookings, events, wishlist
 
 settings = get_settings()
 
@@ -85,3 +85,4 @@ async def health() -> dict[str, str]:
 app.include_router(auth.router)
 app.include_router(events.router)
 app.include_router(bookings.router)
+app.include_router(wishlist.router)

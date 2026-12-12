@@ -1,13 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import api from "../api/client";
 import AdminEventForm from "../components/AdminEventForm";
 import { useAuth } from "../context/AuthContext";
 import { formatDateTime, formatPrice } from "../utils/format";
 import { primaryButtonClass, secondaryButtonClass } from "../utils/ui";
 
-export default function AdminPage() {
+export default function AdminPage({ embedded = false, section = "all" }) {
   const { isAdmin, isManager } = useAuth();
+  const showApplications = section !== "events";
+  const showEvents = section !== "applications";
   const [events, setEvents] = useState([]);
+  const [bookings, setBookings] = useState([]);
   const [managerApplications, setManagerApplications] = useState([]);
   const [loading, setLoading] = useState(true);
   const [applicationsLoading, setApplicationsLoading] = useState(false);
@@ -17,22 +21,34 @@ export default function AdminPage() {
   const [editing, setEditing] = useState(null);
   const [seatInputs, setSeatInputs] = useState({});
   const [applicationActionId, setApplicationActionId] = useState(null);
+  const [searchParams, setSearchParams] = useSearchParams();
 
   const load = useCallback(async () => {
+    if (!showEvents) {
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     setError(null);
     try {
-      const { data } = await api.get("/events/manage", { params: { limit: 100 } });
-      setEvents(data);
+      const [eventResponse, bookingResponse] = await Promise.all([
+        api.get("/events/manage", { params: { limit: 100 } }),
+        api.get("/bookings/manage"),
+      ]);
+      setEvents(eventResponse.data);
+      setBookings(bookingResponse.data);
     } catch (requestError) {
       setError(requestError.response?.data?.detail ?? "Failed to load events");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [showEvents]);
 
   const loadManagerApplications = useCallback(async () => {
-    if (!isAdmin) return;
+    if (!isAdmin || !showApplications) {
+      setApplicationsLoading(false);
+      return;
+    }
     setApplicationsLoading(true);
     try {
       const { data } = await api.get("/auth/manager-applications");
@@ -42,12 +58,22 @@ export default function AdminPage() {
     } finally {
       setApplicationsLoading(false);
     }
-  }, [isAdmin]);
+  }, [isAdmin, showApplications]);
 
   useEffect(() => {
     load();
     loadManagerApplications();
   }, [load, loadManagerApplications]);
+
+  useEffect(() => {
+    if (searchParams.get("create") === "1") {
+      setEditing(null);
+      setFormOpen(true);
+      const nextParams = new URLSearchParams(searchParams);
+      nextParams.delete("create");
+      setSearchParams(nextParams, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
 
   const reviewManagerApplication = async (applicationId, approve) => {
     setApplicationActionId(applicationId);
@@ -119,20 +145,32 @@ export default function AdminPage() {
     await load();
   };
 
+  const confirmedTicketsByEvent = new Map();
+  for (const booking of bookings) {
+    if (booking.status === "confirmed") {
+      confirmedTicketsByEvent.set(
+        booking.event.id,
+        (confirmedTicketsByEvent.get(booking.event.id) ?? 0) + booking.tickets
+      );
+    }
+  }
+
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8 sm:py-12">
+    <main className={embedded ? "py-2" : "mx-auto max-w-6xl px-4 py-8 sm:py-12"}>
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary-text">
-            {isManager ? "Event manager" : "Venue operations"}
+            {section === "applications" ? "Access control" : isManager ? "Event manager" : "Riwayaat administration"}
           </p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-ink">
-            {isManager ? "Manage events" : "Event management"}
+            {section === "applications" ? "Manager applications" : isManager ? "Manage events" : "Event management"}
           </h1>
         </div>
-        <button onClick={openCreate} className={primaryButtonClass}>
-          New event
-        </button>
+        {showEvents && (
+          <button onClick={openCreate} className={primaryButtonClass}>
+            New event
+          </button>
+        )}
       </div>
       {notice && (
         <p role="status" className="mt-4 rounded-lg bg-success-soft px-4 py-3 text-sm text-success">
@@ -142,7 +180,7 @@ export default function AdminPage() {
       {error && (
         <p role="alert" className="mt-4 rounded-lg bg-danger-soft px-4 py-3 text-sm text-danger">{error}</p>
       )}
-      {isAdmin && (
+      {isAdmin && showApplications && (
         <section className="mt-8">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
             <div>
@@ -191,6 +229,8 @@ export default function AdminPage() {
           )}
         </section>
       )}
+      {showEvents && (
+        <>
       {loading && <p role="status" className="mt-6 text-sm text-muted">Loading events…</p>}
       {!loading && (
         <div className="mt-6 overflow-x-auto rounded-2xl border border-line bg-surface shadow-soft">
@@ -202,7 +242,9 @@ export default function AdminPage() {
                 <th className="px-4 py-3">Category</th>
                 <th className="px-4 py-3">Date</th>
                 <th className="px-4 py-3">Price</th>
-                <th className="px-4 py-3">Seats</th>
+                <th className="px-4 py-3">Sold / capacity</th>
+                <th className="px-4 py-3">Available</th>
+                <th className="px-4 py-3">Status</th>
                 <th className="px-4 py-3">Actions</th>
               </tr>
             </thead>
@@ -212,14 +254,25 @@ export default function AdminPage() {
                   <td className="px-4 py-3 font-mono text-xs text-muted">
                     {event.event_code}
                   </td>
-                  <td className="px-4 py-3 font-medium text-ink">{event.name}</td>
+                  <td className="px-4 py-3 font-medium text-ink">
+                    {event.name}
+                    <span className="mt-1 block text-xs font-normal text-muted">{event.venue}</span>
+                  </td>
                   <td className="px-4 py-3 capitalize text-muted">{event.category}</td>
                   <td className="px-4 py-3 text-muted">{formatDateTime(event.starts_at)}</td>
                   <td className="px-4 py-3 font-semibold text-primary-text">{formatPrice(event.ticket_price)}</td>
                   <td className="px-4 py-3">
+                    <span className="font-medium text-ink">
+                      {confirmedTicketsByEvent.get(event.id) ?? 0} / {(confirmedTicketsByEvent.get(event.id) ?? 0) + event.seats_available}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3">
                     <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-semibold text-ink">
                       {event.seats_available}
                     </span>
+                  </td>
+                  <td className="px-4 py-3 text-muted">
+                    {new Date(event.starts_at) > new Date() ? "Upcoming" : "Past start time"}
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-wrap items-center gap-2">
@@ -255,7 +308,7 @@ export default function AdminPage() {
               ))}
               {events.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-sm text-muted">
+                  <td colSpan={9} className="px-4 py-8 text-center text-sm text-muted">
                     No events yet. Create the first one.
                   </td>
                 </tr>
@@ -273,6 +326,8 @@ export default function AdminPage() {
           }}
           onSaved={onSaved}
         />
+      )}
+        </>
       )}
     </main>
   );

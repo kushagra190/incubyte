@@ -16,3 +16,13 @@ class BookingResponse(BaseModel):
     status: BookingStatus
     booked_at: datetime
     event: EventResponse
+
+
+class ManagerBookingResponse(BaseModel):
+    id: int
+    tickets: int
+    total_price: Decimal
+    status: BookingStatus
+    booked_at: datetime
+    customer_email: str
+    event: EventResponse

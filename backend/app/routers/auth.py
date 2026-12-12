@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Response, status
 
 from app.models.user import User
-from app.routers.deps import AdminUser, SessionDep
+from app.routers.deps import AdminUser, CurrentUser, SessionDep
 from app.schemas.auth import (
     GoogleLoginRequest,
     LoginRequest,
@@ -9,10 +9,16 @@ from app.schemas.auth import (
     RegisterRequest,
     RegisterResponse,
     TokenResponse,
+    UserResponse,
 )
 from app.services import auth_service
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+
+
+@router.get("/me", response_model=UserResponse)
+async def get_current_account(current_user: CurrentUser):
+    return current_user
 
 
 @router.post("/register", response_model=RegisterResponse, status_code=status.HTTP_201_CREATED)

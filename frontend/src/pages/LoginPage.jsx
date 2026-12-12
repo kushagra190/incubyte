@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import { getRoleHomePath } from "../context/AuthContext";
 import GoogleSignInButton from "../components/GoogleSignInButton";
 import { inputClass, primaryButtonClass } from "../utils/ui";
 
 export default function LoginPage() {
-  const { login, loginWithGoogle, isAuthenticated } = useAuth();
+  const { login, loginWithGoogle, isAuthenticated, claims } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [email, setEmail] = useState("");
@@ -14,22 +15,30 @@ export default function LoginPage() {
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
+  const destinationFor = (role) => {
+    const requestedPath = location.state?.from?.pathname;
+    if (role === "user" && requestedPath?.startsWith("/checkout/")) {
+      return requestedPath;
+    }
+    return getRoleHomePath(role);
+  };
+
   useEffect(() => {
     if (isAuthenticated) {
-      navigate(location.state?.from?.pathname ?? "/", {
+      navigate(destinationFor(claims?.role), {
         replace: true,
         state: location.state?.from?.state,
       });
     }
-  }, [isAuthenticated, location.state, navigate]);
+  }, [isAuthenticated, claims?.role, location.state, navigate]);
 
   const submit = async (event) => {
     event.preventDefault();
     setSubmitting(true);
     setError(null);
     try {
-      await login(email, password, accountType);
-      navigate(location.state?.from?.pathname ?? "/", {
+      const account = await login(email, password, accountType);
+      navigate(destinationFor(account?.role), {
         replace: true,
         state: location.state?.from?.state,
       });
@@ -44,8 +53,8 @@ export default function LoginPage() {
     setSubmitting(true);
     setError(null);
     try {
-      await loginWithGoogle(credential);
-      navigate(location.state?.from?.pathname ?? "/", {
+      const account = await loginWithGoogle(credential);
+      navigate(destinationFor(account?.role), {
         replace: true,
         state: location.state?.from?.state,
       });

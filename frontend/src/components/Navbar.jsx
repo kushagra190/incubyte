@@ -47,14 +47,19 @@ export default function Navbar() {
           <NavLink to="/" end className={linkClass}>
             Events
           </NavLink>
-          {isAuthenticated && (
-            <NavLink to="/bookings" className={linkClass}>
-              My Bookings
+          {isAuthenticated && claims?.role === "user" && (
+            <NavLink to="/dashboard" className={linkClass}>
+              Dashboard
             </NavLink>
           )}
-          {(isAdmin || isManager) && (
+          {isManager && (
+            <NavLink to="/manager" className={linkClass}>
+              Manager studio
+            </NavLink>
+          )}
+          {isAdmin && (
             <NavLink to="/admin" className={linkClass}>
-              {isManager ? "Event Manager" : "Admin"}
+              Admin
             </NavLink>
           )}
         </nav>

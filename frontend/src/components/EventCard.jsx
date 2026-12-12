@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { formatDateTime, formatPrice } from "../utils/format";
 
 const categoryStyles = {
@@ -10,7 +10,7 @@ const categoryStyles = {
   other: "bg-secondary text-ink",
 };
 
-export default function EventCard({ event }) {
+export default function EventCard({ event, wishlisted = false, onWishlistToggle }) {
   const [tickets, setTickets] = useState(1);
   const navigate = useNavigate();
 
@@ -25,7 +25,9 @@ export default function EventCard({ event }) {
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.14em] text-muted">{event.event_code}</p>
-          <h3 className="mt-1 text-lg font-semibold leading-snug text-ink">{event.name}</h3>
+          <h3 className="mt-1 text-lg font-semibold leading-snug text-ink">
+            <Link to={`/events/${event.id}`} className="hover:text-primary-text">{event.name}</Link>
+          </h3>
         </div>
         <span
           className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${
@@ -35,6 +37,17 @@ export default function EventCard({ event }) {
           {event.category}
         </span>
       </div>
+      {onWishlistToggle && (
+        <button
+          type="button"
+          onClick={() => onWishlistToggle(event)}
+          aria-pressed={wishlisted}
+          aria-label={`${wishlisted ? "Remove" : "Save"} ${event.name} ${wishlisted ? "from" : "to"} wishlist`}
+          className="mt-3 self-start text-xs font-semibold text-primary-text transition-colors hover:text-ink"
+        >
+          {wishlisted ? "♥ Saved to wishlist" : "♡ Save to wishlist"}
+        </button>
+      )}
       <dl className="mt-5 space-y-2.5 text-sm text-ink">
         <div className="flex justify-between gap-2">
           <dt className="text-muted">Venue</dt>
