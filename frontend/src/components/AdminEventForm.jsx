@@ -1,13 +1,22 @@
 import { useState } from "react";
 import api from "../api/client";
-import { inputClass, primaryButtonClass, secondaryButtonClass } from "../utils/ui";
+import PosterImage from "./PosterImage";
+import { Button, Input, Modal, Select, Toast } from "./ui";
+import { getApiErrorMessage } from "../utils/format";
 
-const categories = ["concert", "conference", "sports", "theatre", "other"];
+const categories = [
+  ["concert", "Music"],
+  ["comedy", "Comedy"],
+  ["theatre", "Theatre"],
+  ["sports", "Sports"],
+  ["workshop", "Workshops"],
+  ["festival", "Festivals"],
+  ["conference", "Conference"],
+  ["other", "Other"],
+];
 
 function toInputDateTime(iso) {
-  if (!iso) {
-    return "";
-  }
+  if (!iso) return "";
   const date = new Date(iso);
   const pad = (value) => String(value).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
@@ -25,14 +34,19 @@ export default function AdminEventForm({ initial, onClose, onSaved }) {
     starts_at: toInputDateTime(initial?.starts_at),
     ticket_price: initial?.ticket_price ?? "",
     seats_available: initial?.seats_available ?? 0,
+    image_url: initial?.image_url ?? "",
+    performer: initial?.performer ?? "",
+    description: initial?.description ?? "",
   });
   const [error, setError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const update = (field) => (event) => setForm({ ...form, [field]: event.target.value });
+  const update = (field) => (event) => {
+    setForm((current) => ({ ...current, [field]: event.target.value }));
+  };
 
-  const submit = async (submitEvent) => {
-    submitEvent.preventDefault();
+  const submit = async (event) => {
+    event.preventDefault();
     setSubmitting(true);
     setError(null);
     const payload = {
@@ -43,109 +57,158 @@ export default function AdminEventForm({ initial, onClose, onSaved }) {
       starts_at: new Date(form.starts_at).toISOString(),
       ticket_price: Number(form.ticket_price),
       seats_available: Number(form.seats_available),
+      image_url: form.image_url.trim() || null,
+      performer: form.performer.trim() || null,
+      description: form.description.trim() || null,
     };
+
     try {
       if (isEdit) {
         await api.put(`/events/${initial.id}`, payload);
       } else {
         await api.post("/events", payload);
       }
-      onSaved();
+      await onSaved();
     } catch (requestError) {
-      const data = requestError.response?.data;
-      const first = data?.errors?.[0];
-      setError(first ? `${first.field}: ${first.message}` : data?.detail ?? "Save failed");
+      setError(getApiErrorMessage(requestError, "Could not save event"));
     } finally {
       setSubmitting(false);
     }
   };
 
+  const previewEvent = {
+    name: form.name || "Event poster preview",
+    category: form.category,
+    image_url: form.image_url.trim() || null,
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-black/40 p-4">
-      <div className="my-auto w-full max-w-lg rounded-2xl border border-line bg-surface p-6 shadow-panel">
-        <h2 className="text-xl font-bold text-ink">
-          {isEdit ? "Edit event" : "Create event"}
-        </h2>
-        <form onSubmit={submit} className="mt-5 space-y-3">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <input
-              required
-              value={form.event_code}
-              onChange={update("event_code")}
-              placeholder="Event code (e.g. EVT-2026)"
-              className={inputClass}
-            />
-            <select value={form.category} onChange={update("category")} className={inputClass}>
-              {categories.map((category) => (
-                <option key={category} value={category} className="bg-surface capitalize text-ink">
-                  {category}
-                </option>
-              ))}
-            </select>
-          </div>
-          <input
+    <Modal
+      open
+      onClose={onClose}
+      title={isEdit ? "Edit event" : "Create event"}
+      className="max-w-4xl"
+    >
+      <form onSubmit={submit} className="grid gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(14rem,0.7fr)]">
+        <div className="grid content-start gap-4 sm:grid-cols-2">
+          <Input
+            label="Event code"
             required
+            maxLength={32}
+            value={form.event_code}
+            onChange={update("event_code")}
+            placeholder="EVT-2026"
+          />
+          <Select
+            label="Category"
+            value={form.category}
+            onChange={update("category")}
+          >
+            {categories.map(([value, label]) => (
+              <option key={value} value={value}>{label}</option>
+            ))}
+          </Select>
+          <Input
+            label="Event name"
+            required
+            maxLength={200}
             value={form.name}
             onChange={update("name")}
-            placeholder="Event name"
-            className={inputClass}
           />
-          <input
+          <Input
+            label="Venue"
             required
+            maxLength={200}
             value={form.venue}
             onChange={update("venue")}
-            placeholder="Venue"
-            className={inputClass}
           />
-          <label className="block text-xs font-medium text-muted">
-            Date and time
-            <input
-              required
-              type="datetime-local"
-              value={form.starts_at}
-              onChange={update("starts_at")}
-              className={`${inputClass} mt-1`}
+          <Input
+            label="Date and time"
+            required
+            type="datetime-local"
+            value={form.starts_at}
+            onChange={update("starts_at")}
+          />
+          <Input
+            label="Ticket price (₹)"
+            required
+            type="number"
+            min="0.01"
+            step="0.01"
+            value={form.ticket_price}
+            onChange={update("ticket_price")}
+          />
+          <Input
+            label="Seats available"
+            required
+            type="number"
+            min="0"
+            step="1"
+            value={form.seats_available}
+            onChange={update("seats_available")}
+          />
+          <Input
+            label="Performer"
+            maxLength={100}
+            value={form.performer}
+            onChange={update("performer")}
+            placeholder="Optional"
+          />
+          <div className="sm:col-span-2">
+            <Input
+              label="Poster image URL"
+              maxLength={2048}
+              value={form.image_url}
+              onChange={update("image_url")}
+              placeholder="/posters/music.jpg"
+              hint="Use a /posters/ path or an http(s) URL you provide."
             />
+          </div>
+          <label className="grid gap-2 text-sm font-medium text-content-primary sm:col-span-2">
+            Short description
+            <textarea
+              maxLength={2000}
+              rows={4}
+              value={form.description}
+              onChange={update("description")}
+              placeholder="Optional event details"
+              className="w-full rounded-control border border-border bg-surface px-4 py-3 text-sm text-content-primary placeholder:text-content-muted focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent-soft"
+            />
+            <span className="text-xs font-normal text-content-muted">
+              {form.description.length}/2000 characters
+            </span>
           </label>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <label className="block text-xs font-medium text-muted">
-              Ticket price
-              <input
-                required
-                type="number"
-                min="0.01"
-                step="0.01"
-                value={form.ticket_price}
-                onChange={update("ticket_price")}
-                className={`${inputClass} mt-1`}
-              />
-            </label>
-            <label className="block text-xs font-medium text-muted">
-              Seats available
-              <input
-                required
-                type="number"
-                min="0"
-                step="1"
-                value={form.seats_available}
-                onChange={update("seats_available")}
-                className={`${inputClass} mt-1`}
-              />
-            </label>
+        </div>
+
+        <aside>
+          <p className="mb-2 text-sm font-semibold text-content-primary">
+            Poster preview
+          </p>
+          <div className="relative aspect-[4/5] overflow-hidden rounded-card border border-border bg-surface-raised">
+            <PosterImage
+              key={`${form.category}:${form.image_url}`}
+              event={previewEvent}
+              alt={`${previewEvent.name} poster preview`}
+              loading="eager"
+              className="absolute inset-0 h-full w-full object-cover"
+            />
           </div>
-          {error && (
-            <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>
-          )}
-          <div className="flex justify-end gap-2 pt-2">
-            <button type="button" onClick={onClose} className={secondaryButtonClass}>
-              Cancel
-            </button>
-            <button type="submit" disabled={submitting} className={primaryButtonClass}>
-              {submitting ? "Saving…" : isEdit ? "Save changes" : "Create event"}
-            </button>
+        </aside>
+
+        {error && (
+          <div className="lg:col-span-2">
+            <Toast variant="danger">{error}</Toast>
           </div>
-        </form>
-      </div>
-    </div>
+        )}
+        <div className="flex flex-wrap justify-end gap-3 lg:col-span-2">
+          <Button variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" loading={submitting}>
+            {isEdit ? "Save changes" : "Create event"}
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }

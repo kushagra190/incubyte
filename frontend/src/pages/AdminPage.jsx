@@ -146,7 +146,12 @@ export default function AdminPage({ embedded = false, section = "all" }) {
   };
 
   const confirmedTicketsByEvent = new Map();
+  const bookingsByEvent = new Map();
   for (const booking of bookings) {
+    bookingsByEvent.set(
+      booking.event.id,
+      (bookingsByEvent.get(booking.event.id) ?? 0) + 1
+    );
     if (booking.status === "confirmed") {
       confirmedTicketsByEvent.set(
         booking.event.id,
@@ -279,12 +284,39 @@ export default function AdminPage({ embedded = false, section = "all" }) {
                       <button onClick={() => openEdit(event)} className={secondaryButtonClass}>
                         Edit
                       </button>
-                      <button
-                        onClick={() => remove(event.id)}
-                        className="rounded-lg bg-danger-soft px-3 py-2 text-xs font-semibold text-danger transition-colors hover:bg-danger hover:text-white"
-                      >
-                        Delete
-                      </button>
+                      {bookingsByEvent.get(event.id) ? (
+                        <span
+                          tabIndex={0}
+                          title="This event cannot be deleted because it has booking records."
+                          aria-label="Delete unavailable: this event has booking records."
+                          className="cursor-not-allowed"
+                        >
+                          <button
+                            type="button"
+                            disabled
+                            aria-describedby={`delete-event-${event.id}-help`}
+                            className="rounded-lg bg-danger-soft px-3 py-2 text-xs font-semibold text-danger opacity-50"
+                          >
+                            Delete
+                          </button>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => remove(event.id)}
+                          className="rounded-lg bg-danger-soft px-3 py-2 text-xs font-semibold text-danger transition-colors hover:bg-danger hover:text-white"
+                        >
+                          Delete
+                        </button>
+                      )}
+                      {bookingsByEvent.get(event.id) > 0 && (
+                        <span
+                          id={`delete-event-${event.id}-help`}
+                          className="sr-only"
+                        >
+                          This event cannot be deleted because it has booking records.
+                        </span>
+                      )}
                       <input
                         type="number"
                         min="1"

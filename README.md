@@ -12,10 +12,10 @@ A production-grade, security-hardened, full-stack Event Ticket Booking System bu
 - Atomic ticket booking with row-level locking (`SELECT ... FOR UPDATE`) so concurrent buyers can never oversell an event.
 - Booking management: per-user booking history, owner-only cancellation before event start, automatic seat restoration, double-cancellation protection.
 - Role-based access for candidates, approved event managers, and admins; manager access requires administrator approval.
-- Customer dashboard: booking overview, event discovery, ticket references, persistent wishlist, booking activity, and account details.
-- Event manager workspace: performance overview, owned events, ticket inventory, scoped attendee/booking lists, and booking analytics.
+- Customer dashboard: next-event ticket, booking status tabs and stats, ticket-style references, wishlist rail, and recent activity.
+- Event manager workspace: responsive navigation, owned-event inventory and actions, poster preview with event metadata, scoped attendee/booking lists, and Recharts analytics.
 - Persistent wishlist saved per account; managers can see booking data only for events they own.
-- Admin panel: review manager applications and oversee all events; delete is blocked when bookings exist.
+- Admin panel: review manager applications, oversee platform bookings and analytics, and prevent event deletion whenever booking records exist.
 - Hardened HTTP surface: strict validation, CORS allowlist, security headers, rate limiting on auth and booking routes, sanitized error responses.
 
 ## Tech Stack
@@ -26,7 +26,7 @@ A production-grade, security-hardened, full-stack Event Ticket Booking System bu
 | Database | PostgreSQL 16 (configurable via `DATABASE_URL`; never in-memory) |
 | Security | argon2-cffi (Argon2id), PyJWT, custom sliding-window rate limiter |
 | Tests    | pytest, pytest-asyncio, httpx (ASGI transport), real PostgreSQL test DB |
-| Frontend | React 18, Vite 6, Tailwind CSS 3, React Router 6, Axios, lucide-react |
+| Frontend | React 18, Vite 6, Tailwind CSS 3, React Router 6, Axios, lucide-react, Recharts |
 
 ## Architecture
 
@@ -172,6 +172,10 @@ Place UI screenshots in `docs/screenshots/` using these names:
 - `02-search-results.png` — poster grid with active search filters
 - `03-event-details.png` — event poster, details, and booking panel
 - `04-sign-in.png` — split sign-in layout
+- `05-customer-dashboard.png` — booking tabs, next-event ticket, wishlist, and activity
+- `06-ticket-confirmation.png` — ticket-style booking reference and status
+- `07-manager-workspace.png` — event inventory, metadata form, and analytics
+- `08-admin-console.png` — manager approvals, event oversight, bookings, and analytics
 
 ## Test-Driven Development Workflow
 

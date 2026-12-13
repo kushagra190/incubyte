@@ -1,7 +1,13 @@
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import api from "../api/client";
-import { formatDateTime, formatPrice } from "../utils/format";
+import TicketConfirmation from "../components/TicketConfirmation";
+import { Button } from "../components/ui";
+import {
+  formatDateTime,
+  formatPrice,
+  getApiErrorMessage,
+} from "../utils/format";
 import { inputClass, primaryButtonClass, secondaryButtonClass } from "../utils/ui";
 
 export default function CheckoutPage() {
@@ -16,7 +22,7 @@ export default function CheckoutPage() {
   const [loading, setLoading] = useState(!stateEvent);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState(null);
-  const [success, setSuccess] = useState(null);
+  const [booking, setBooking] = useState(null);
 
   useEffect(() => {
     if (stateEvent) return;
@@ -24,7 +30,7 @@ export default function CheckoutPage() {
       .get(`/events/${eventId}`)
       .then(({ data }) => setEvent(data))
       .catch((requestError) =>
-        setError(requestError.response?.data?.detail ?? "Could not load event")
+        setError(getApiErrorMessage(requestError, "Could not load event"))
       )
       .finally(() => setLoading(false));
   }, [eventId, stateEvent]);
@@ -44,9 +50,9 @@ export default function CheckoutPage() {
     try {
       await new Promise((resolve) => setTimeout(resolve, 900));
       const { data } = await api.post(`/events/${eventId}/book`, { tickets });
-      setSuccess(`Payment successful. ${data.tickets} ticket(s) booked for ${formatPrice(data.total_price)}.`);
+      setBooking(data);
     } catch (requestError) {
-      setError(requestError.response?.data?.detail ?? "Payment or booking failed");
+      setError(getApiErrorMessage(requestError, "Payment or booking failed"));
     } finally {
       setSubmitting(false);
     }
@@ -57,6 +63,36 @@ export default function CheckoutPage() {
   }
   if (!event) {
     return <main role="alert" className="mx-auto max-w-4xl px-4 py-12 text-danger">{error ?? "Event not found"}</main>;
+  }
+
+  if (booking) {
+    return (
+      <main className="mx-auto max-w-3xl px-4 py-8 sm:px-6 sm:py-12">
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-content-secondary">
+          Booking confirmed
+        </p>
+        <h1 className="mt-2 text-3xl font-semibold tracking-tight text-content-primary sm:text-4xl">
+          Your ticket is ready
+        </h1>
+        <p className="mt-2 text-sm text-content-secondary">
+          Keep the booking reference available for this event.
+        </p>
+        <div className="mt-6">
+          <TicketConfirmation booking={booking} />
+        </div>
+        <div className="mt-5 flex flex-wrap gap-3">
+          <Link
+            to="/bookings"
+            className={`${primaryButtonClass} inline-flex`}
+          >
+            View bookings
+          </Link>
+          <Link to="/search" className={`${secondaryButtonClass} inline-flex`}>
+            Find another event
+          </Link>
+        </div>
+      </main>
+    );
   }
 
   const total = Number(event.ticket_price) * tickets;
@@ -107,19 +143,9 @@ export default function CheckoutPage() {
             </select>
           )}
           {error && <p role="alert" className="mt-4 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>}
-          {success && (
-            <div role="status" className="mt-4 rounded-lg bg-success-soft px-3 py-3 text-sm text-success">
-              <p>{success}</p>
-              <button type="button" onClick={() => navigate("/bookings")} className={`${primaryButtonClass} mt-3`}>
-                View My Bookings
-              </button>
-            </div>
-          )}
-          {!success && (
-            <button type="submit" disabled={submitting} className={`${primaryButtonClass} mt-5 w-full`}>
-              {submitting ? "Processing payment…" : `Pay ${formatPrice(total)}`}
-            </button>
-          )}
+          <Button type="submit" loading={submitting} className="mt-5 w-full">
+            {submitting ? "Processing payment…" : `Pay ${formatPrice(total)}`}
+          </Button>
         </form>
         <aside className="h-fit rounded-2xl border border-line bg-surface p-5 shadow-soft">
           <p className="text-xs font-semibold uppercase tracking-widest text-muted">{event.event_code}</p>

@@ -1,5 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, Outlet } from "react-router-dom";
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import api from "../api/client";
 import WorkspaceLayout from "../components/WorkspaceLayout";
 import { formatDateTime, formatPrice } from "../utils/format";
@@ -297,10 +306,78 @@ function ChartCard({ title, subtitle, children }) {
 }
 
 function Bars({ data, currency = false }) {
-  const entries = [...data.entries()];
-  if (!entries.length) return <EmptyState>No booking data yet.</EmptyState>;
-  const max = Math.max(1, ...entries.map(([, value]) => value));
-  return <div className="space-y-3">{entries.slice(-8).map(([label, value]) => <div key={label} className="grid grid-cols-[5rem_1fr_auto] items-center gap-3"><span className="text-xs text-muted">{label}</span><div className="h-3 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary" style={{ width: `${(value / max) * 100}%` }} /></div><span className="text-xs font-medium text-ink">{currency ? formatPrice(value) : value}</span></div>)}</div>;
+  const rows = [...data.entries()]
+    .slice(-8)
+    .map(([label, value]) => ({ label, value }));
+  if (!rows.length) return <EmptyState>No booking data yet.</EmptyState>;
+
+  const formatValue = (value) => currency
+    ? new Intl.NumberFormat("en-IN", {
+        style: "currency",
+        currency: "INR",
+        notation: "compact",
+        maximumFractionDigits: 1,
+      }).format(value)
+    : value;
+
+  return (
+    <div>
+      <div
+        role="img"
+        aria-label={currency ? "Confirmed booking value chart" : "Confirmed ticket sales chart"}
+        className="h-64 min-w-0 w-full"
+      >
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={rows} margin={{ top: 8, right: 8, bottom: 20, left: -12 }}>
+            <CartesianGrid
+              stroke="var(--color-border)"
+              strokeDasharray="3 3"
+              vertical={false}
+            />
+            <XAxis
+              dataKey="label"
+              angle={-20}
+              axisLine={false}
+              tick={{ fill: "var(--color-text-secondary)", fontSize: 11 }}
+              tickLine={false}
+              textAnchor="end"
+              interval={0}
+              height={44}
+            />
+            <YAxis
+              allowDecimals={false}
+              axisLine={false}
+              tick={{ fill: "var(--color-text-secondary)", fontSize: 11 }}
+              tickFormatter={formatValue}
+              tickLine={false}
+              width={56}
+            />
+            <Tooltip
+              contentStyle={{
+                backgroundColor: "var(--color-surface-raised)",
+                border: "1px solid var(--color-border)",
+                borderRadius: 12,
+                color: "var(--color-text-primary)",
+              }}
+              formatter={(value) => [formatValue(value), currency ? "Booking value" : "Tickets"]}
+              labelStyle={{ color: "var(--color-text-primary)" }}
+            />
+            <Bar
+              dataKey="value"
+              fill="var(--color-accent)"
+              maxBarSize={44}
+              radius={[4, 4, 0, 0]}
+            />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+      <ul className="sr-only">
+        {rows.map(({ label, value }) => (
+          <li key={label}>{label}: {formatValue(value)}</li>
+        ))}
+      </ul>
+    </div>
+  );
 }
 
 function RankList({ rows, suffix }) {
