@@ -1,8 +1,13 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useAuth } from "../context/AuthContext";
-import { getRoleHomePath } from "../context/AuthContext";
-import { inputClass, primaryButtonClass } from "../utils/ui";
+import AuthLayout from "../components/AuthLayout";
+import { Button, Input, Toast } from "../components/ui";
+import { useAuth, getRoleHomePath } from "../context/AuthContext";
+import { getApiErrorMessage } from "../utils/format";
+
+const passwordRequirementsError =
+  "Use at least 8 characters, including a letter and a number.";
+const passwordMismatchError = "Passwords do not match.";
 
 export default function RegisterPage() {
   const { register, isAuthenticated, claims } = useAuth();
@@ -24,8 +29,12 @@ export default function RegisterPage() {
   const submit = async (event) => {
     event.preventDefault();
     setError(null);
+    if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
+      setError(passwordRequirementsError);
+      return;
+    }
     if (password !== confirm) {
-      setError("Passwords do not match");
+      setError(passwordMismatchError);
       return;
     }
     setSubmitting(true);
@@ -37,49 +46,51 @@ export default function RegisterPage() {
         navigate(result.homePath ?? "/dashboard", { replace: true });
       }
     } catch (requestError) {
-      const data = requestError.response?.data;
-      const first = data?.errors?.[0];
-      setError(first ? first.message : data?.detail ?? "Registration failed, please try again");
+      setError(getApiErrorMessage(requestError, "Registration failed, please try again"));
     } finally {
       setSubmitting(false);
     }
   };
 
   return (
-    <main className="mx-auto flex max-w-md flex-col px-4 py-12 sm:py-16">
-      <div className="rounded-3xl border border-line bg-surface p-6 shadow-soft sm:p-8">
-        <p className="text-xs font-bold uppercase tracking-[0.18em] text-primary-text">A night to remember</p>
-        <h1 className="mt-3 text-3xl font-semibold tracking-tight text-ink">
-          Create your account
-        </h1>
-        <p className="mt-2 text-sm leading-6 text-muted">
-          Passwords need 8+ characters with a letter and a digit.
-        </p>
-        {managerPending ? (
-          <div role="status" className="mt-6 rounded-xl border border-line bg-secondary p-4">
-            <h2 className="font-semibold text-ink">Manager access requested</h2>
-            <p className="mt-2 text-sm leading-6 text-muted">
-              Your request is waiting for admin approval. You can sign in as an event manager once it is approved.
-            </p>
-            <Link to="/login" className="mt-4 inline-flex font-semibold text-primary-text hover:text-ink">
-              Go to sign in
-            </Link>
-          </div>
-        ) : (
-        <form onSubmit={submit} className="mt-6 space-y-4">
+    <AuthLayout
+      image="/posters/workshop.jpg"
+      imageAlt="Local poster artwork for a creative workshop"
+      eyebrow="Create a Riwayaat account"
+      title="Join Riwayaat"
+      description="Book events as a candidate, or request access to manage listings."
+    >
+      {managerPending ? (
+        <Toast variant="pending" className="mt-6">
+          <h2 className="font-semibold">Manager access requested</h2>
+          <p className="mt-2 leading-6">
+            Your request is waiting for admin approval. You can sign in as an
+            event manager once it is approved.
+          </p>
+          <Link
+            to="/login"
+            className="mt-4 inline-flex font-semibold text-content-primary hover:text-accent-hover"
+          >
+            Go to sign in
+          </Link>
+        </Toast>
+      ) : (
+        <form onSubmit={submit} className="mt-6 grid gap-4">
           <fieldset>
-            <legend className="mb-2 text-sm font-medium text-ink">I’m joining as</legend>
-            <div className="grid grid-cols-2 gap-2">
+            <legend className="mb-2 text-sm font-medium text-content-primary">
+              Account type
+            </legend>
+            <div className="grid gap-2 sm:grid-cols-2">
               {[
                 ["candidate", "Candidate", "Browse and book events"],
-                ["manager", "Event manager", "Create and manage events"],
+                ["manager", "Event manager", "Request listing access"],
               ].map(([value, label, description]) => (
                 <label
                   key={value}
-                  className={`cursor-pointer rounded-xl border p-3 transition-colors focus-within:ring-2 focus-within:ring-primary ${
+                  className={`cursor-pointer rounded-control border p-3 transition-colors focus-within:ring-2 focus-within:ring-accent ${
                     accountType === value
-                      ? "border-primary bg-accent-soft"
-                      : "border-line bg-surface hover:bg-canvas"
+                      ? "border-accent bg-accent-soft"
+                      : "border-border hover:bg-surface-raised"
                   }`}
                 >
                   <input
@@ -90,58 +101,76 @@ export default function RegisterPage() {
                     checked={accountType === value}
                     onChange={() => setAccountType(value)}
                   />
-                  <span className="block text-sm font-semibold text-ink">{label}</span>
-                  <span className="mt-1 block text-xs leading-5 text-muted">{description}</span>
+                  <span className="block text-sm font-semibold text-content-primary">
+                    {label}
+                  </span>
+                  <span className="mt-1 block text-xs leading-5 text-content-secondary">
+                    {description}
+                  </span>
                 </label>
               ))}
             </div>
             {accountType === "manager" && (
-              <p className="mt-2 text-xs leading-5 text-muted">
-                Manager tools are enabled after an administrator approves your request.
+              <p className="mt-2 text-xs leading-5 text-content-secondary">
+                Manager access starts after an administrator approves your request.
               </p>
             )}
           </fieldset>
-          <input
+
+          <Input
+            label="Email"
             type="email"
+            autoComplete="email"
             required
             value={email}
             onChange={(event) => setEmail(event.target.value)}
-            placeholder="Email"
-            className={inputClass}
           />
-          <input
+          <Input
+            label="Password"
             type="password"
+            autoComplete="new-password"
             required
             minLength={8}
             value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            placeholder="Password"
-            className={inputClass}
+            onChange={(event) => {
+              setPassword(event.target.value);
+              setError(null);
+            }}
+            hint="At least 8 characters, including a letter and a number."
+            error={error === passwordRequirementsError ? error : undefined}
           />
-          <input
+          <Input
+            label="Confirm password"
             type="password"
+            autoComplete="new-password"
             required
             minLength={8}
             value={confirm}
-            onChange={(event) => setConfirm(event.target.value)}
-            placeholder="Confirm password"
-            className={inputClass}
+            onChange={(event) => {
+              setConfirm(event.target.value);
+              setError(null);
+            }}
+            error={error === passwordMismatchError ? error : undefined}
           />
-          {error && (
-            <p role="alert" className="rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger">{error}</p>
-          )}
-          <button type="submit" disabled={submitting} className={`${primaryButtonClass} w-full`}>
-            {submitting ? "Creating account…" : "Create account"}
-          </button>
+          {error &&
+            error !== passwordRequirementsError &&
+            error !== passwordMismatchError && (
+            <Toast variant="danger">{error}</Toast>
+            )}
+          <Button type="submit" size="lg" loading={submitting} className="w-full">
+            Create account
+          </Button>
         </form>
-        )}
-        <p className="mt-4 text-sm text-muted">
-          Already registered?{" "}
-          <Link to="/login" className="font-medium text-primary-text transition-colors hover:text-ink">
-            Sign in
-          </Link>
-        </p>
-      </div>
-    </main>
+      )}
+      <p className="mt-5 text-sm text-content-secondary">
+        Already registered?{" "}
+        <Link
+          to="/login"
+          className="font-semibold text-content-primary hover:text-accent-hover"
+        >
+          Sign in
+        </Link>
+      </p>
+    </AuthLayout>
   );
 }

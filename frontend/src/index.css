@@ -11,6 +11,7 @@
   --color-text-primary: #F4F4F6;
   --color-text-secondary: rgba(255, 255, 255, 0.62);
   --color-text-muted: rgba(255, 255, 255, 0.40);
+  --color-navbar: rgba(11, 11, 15, 0.94);
   --color-accent: #FF5A36;
   --color-accent-hover: #FF7355;
   --color-accent-foreground: #0B0B0F;
@@ -49,6 +50,7 @@
     --color-text-primary: #15151B;
     --color-text-secondary: rgba(21, 21, 27, 0.70);
     --color-text-muted: rgba(21, 21, 27, 0.52);
+    --color-navbar: rgba(255, 255, 255, 0.94);
     --color-accent: #D94224;
     --color-accent-hover: #BD381F;
     --color-accent-foreground: #FFFFFF;
@@ -71,6 +73,7 @@ html[data-theme="day"] {
   --color-text-primary: #15151B;
   --color-text-secondary: rgba(21, 21, 27, 0.70);
   --color-text-muted: rgba(21, 21, 27, 0.52);
+  --color-navbar: rgba(255, 255, 255, 0.94);
   --color-accent: #D94224;
   --color-accent-hover: #BD381F;
   --color-accent-foreground: #FFFFFF;
@@ -110,6 +113,15 @@ html, body {
 section[id],
 div[id] {
   scroll-margin-top: 6rem;
+}
+
+@layer utilities {
+  .line-clamp-2 {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
 }
 
 ::selection {

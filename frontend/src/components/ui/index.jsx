@@ -545,7 +545,9 @@ export function Rail({
     if (!element) return;
     element.scrollBy({
       left: direction * Math.max(element.clientWidth * 0.75, 240),
-      behavior: "smooth",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
     });
   };
 

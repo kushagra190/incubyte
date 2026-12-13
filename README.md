@@ -6,6 +6,9 @@ A production-grade, security-hardened, full-stack Event Ticket Booking System bu
 
 - Email + password registration and login with Argon2id password hashing and JWT bearer tokens (role claim included).
 - Public upcoming-events dashboard with rich search: name, venue, category, date range, price range, bounded pagination.
+- Poster-led event discovery with a featured carousel, horizontal event and performer rails, and category browsing.
+- Shareable event search with URL-backed filters for event name, performer, venue, category, date range, price, and sorting.
+- Optional event poster path, performer name, and short description; seeded event posters are served locally from `frontend/public/posters/`.
 - Atomic ticket booking with row-level locking (`SELECT ... FOR UPDATE`) so concurrent buyers can never oversell an event.
 - Booking management: per-user booking history, owner-only cancellation before event start, automatic seat restoration, double-cancellation protection.
 - Role-based access for candidates, approved event managers, and admins; manager access requires administrator approval.
@@ -23,7 +26,7 @@ A production-grade, security-hardened, full-stack Event Ticket Booking System bu
 | Database | PostgreSQL 16 (configurable via `DATABASE_URL`; never in-memory) |
 | Security | argon2-cffi (Argon2id), PyJWT, custom sliding-window rate limiter |
 | Tests    | pytest, pytest-asyncio, httpx (ASGI transport), real PostgreSQL test DB |
-| Frontend | React 18, Vite 6, Tailwind CSS 3, React Router 6, Axios |
+| Frontend | React 18, Vite 6, Tailwind CSS 3, React Router 6, Axios, lucide-react |
 
 ## Architecture
 
@@ -71,11 +74,13 @@ Request flow: `Router -> Service (business rules, transactions) -> Repository (O
 | GET | `/api/auth/manager-applications` | Admin | List pending manager access requests |
 | POST | `/api/auth/manager-applications/{id}/approve` | Admin | Approve a manager request |
 | DELETE | `/api/auth/manager-applications/{id}` | Admin | Decline a manager request |
-| GET | `/api/events` | Public | List upcoming events (`limit`, `offset` bounded) |
+| GET | `/api/events/featured` | Public | List up to five upcoming featured events, soonest first |
+| GET | `/api/events/categories` | Public | List event categories with upcoming-event counts |
+| GET | `/api/events` | Public | List upcoming events (`limit`, `offset` bounded); responses include optional `image_url`, `performer`, and `description` |
 | GET | `/api/events/search` | Public | Filter by `name`, `venue`, `category`, `date_from`, `date_to`, `price_min`, `price_max` |
 | GET | `/api/events/manage` | Manager/Admin | List the manager's events; admins see all |
-| POST | `/api/events` | Approved Manager/Admin | Create event; 409 on duplicate `event_code` |
-| PUT | `/api/events/{id}` | Event owner/Admin | Partial update; 409 on duplicate `event_code` |
+| POST | `/api/events` | Approved Manager/Admin | Create event; optional `image_url`, `performer`, and `description`; 409 on duplicate `event_code` |
+| PUT | `/api/events/{id}` | Event owner/Admin | Partial update, including optional event metadata; 409 on duplicate `event_code` |
 | DELETE | `/api/events/{id}` | Event owner/Admin | Delete event; 409 when bookings exist |
 | POST | `/api/events/{id}/add-seats` | Event owner/Admin | Atomic seat increment, body `{ "seats": 50 }` |
 | POST | `/api/events/{id}/book` | User | Book tickets, body `{ "tickets": 2 }` |
@@ -117,10 +122,20 @@ Edit `.env` and set a real `DATABASE_URL` and a strong random `SECRET_KEY` (32+ 
 ```powershell
 ..\.venv\Scripts\python.exe -m scripts.create_tables
 ..\.venv\Scripts\python.exe -m scripts.seed_admin
+..\.venv\Scripts\python.exe -m scripts.seed_events
 ..\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
 ```
 
 The API listens on `http://localhost:8000` (interactive docs at `/docs`). Tables are also auto-created on application startup.
+
+For an existing database, apply the additive event-metadata migration before using the event catalog endpoints:
+
+```powershell
+..\.venv\Scripts\python.exe -m scripts.migrate_event_metadata
+..\.venv\Scripts\python.exe -m scripts.seed_events
+```
+
+`seed_events` is safe to rerun and inserts or refreshes 25 sample events. Their `/posters/*.jpg` paths are served from `frontend/public/posters/` by the Vite frontend.
 
 ### Google Sign-In
 
@@ -147,16 +162,16 @@ cd backend
 
 The customer dashboard lives at `/dashboard`, the approved manager workspace at `/manager`, and the admin console at `/admin`. Admin sections include the overview, manager access reviews (`/admin/managers`), event oversight (`/admin/events`), platform bookings (`/admin/bookings`), and analytics (`/admin/analytics`). The `wishlist_items` table is created by the existing startup/schema setup. Digital tickets show booking references; QR check-in is not enabled because secure server-side ticket verification is not implemented. Notification delivery and profile editing are also not currently provided by the backend.
 
-The backend tests run against a dedicated PostgreSQL database. Latest full-suite result after the dashboard backend changes: **99 passed**.
+The backend tests run against a dedicated PostgreSQL database. Latest full-suite result: **117 passed**.
 
 ## Screenshots
 
-Place UI screenshots in `docs/screenshots/` using these names so the links below resolve:
+Place UI screenshots in `docs/screenshots/` using these names:
 
-- `01-home-events.png` — upcoming events dashboard with filters
-- `02-booking.png` — event card booking controls
-- `03-my-bookings.png` — bookings list with cancel action
-- `04-admin-panel.png` — admin event management
+- `01-home-featured.png` — featured event carousel and discovery rails
+- `02-search-results.png` — poster grid with active search filters
+- `03-event-details.png` — event poster, details, and booking panel
+- `04-sign-in.png` — split sign-in layout
 
 ## Test-Driven Development Workflow
 

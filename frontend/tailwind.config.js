@@ -9,6 +9,7 @@ export default {
         "content-primary": "var(--color-text-primary)",
         "content-secondary": "var(--color-text-secondary)",
         "content-muted": "var(--color-text-muted)",
+        navbar: "var(--color-navbar)",
         accent: "var(--color-accent)",
         "accent-hover": "var(--color-accent-hover)",
         confirmed: "var(--color-confirmed)",
