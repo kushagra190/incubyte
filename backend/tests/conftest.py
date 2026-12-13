@@ -36,7 +36,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import delete, update
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from app.core.database import get_session, prepare_database
+from app.core.database import get_session, migrate_event_catalog, prepare_database
 from app.core.rate_limit import RateLimiter
 from app.main import app
 from app.models import Booking, Event, ManagerApplication, User, UserRole, WishlistItem
@@ -72,6 +72,7 @@ def create_test_database():
 async def engine():
     test_engine = create_async_engine(os.environ["DATABASE_URL"])
     await prepare_database(test_engine)
+    await migrate_event_catalog(test_engine)
     yield test_engine
     await test_engine.dispose()
 

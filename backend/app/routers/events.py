@@ -9,6 +9,7 @@ from app.schemas.booking import BookingResponse
 from app.schemas.event import (
     AddSeatsRequest,
     BookRequest,
+    EventCategoryCount,
     EventCreate,
     EventResponse,
     EventUpdate,
@@ -16,6 +17,19 @@ from app.schemas.event import (
 from app.services import booking_service, event_service
 
 router = APIRouter(prefix="/api/events", tags=["events"])
+
+
+@router.get("/featured", response_model=list[EventResponse])
+async def featured_events(
+    session: SessionDep,
+    limit: int = Query(default=5, ge=1, le=5),
+):
+    return await event_service.list_featured(session, limit)
+
+
+@router.get("/categories", response_model=list[EventCategoryCount])
+async def event_categories(session: SessionDep):
+    return await event_service.list_category_counts(session)
 
 
 @router.get("", response_model=list[EventResponse])

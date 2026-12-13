@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from decimal import Decimal
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.event import Event, EventCategory
@@ -38,6 +38,18 @@ async def list_upcoming(session: AsyncSession, limit: int, offset: int) -> list[
         .offset(offset)
     )
     return list(result.scalars().all())
+
+
+async def count_upcoming_by_category(
+    session: AsyncSession,
+) -> dict[EventCategory, int]:
+    now = datetime.now(timezone.utc)
+    result = await session.execute(
+        select(Event.category, func.count(Event.id))
+        .where(Event.starts_at > now)
+        .group_by(Event.category)
+    )
+    return {category: count for category, count in result.all()}
 
 
 async def list_manageable(session: AsyncSession, manager: User) -> list[Event]:

@@ -8,11 +8,40 @@ from app.core.errors import ConflictError, ForbiddenError, NotFoundError
 from app.models.event import Event, EventCategory
 from app.models.user import User, UserRole
 from app.repositories import booking_repository, event_repository
-from app.schemas.event import EventCreate, EventUpdate
+from app.schemas.event import EventCategoryCount, EventCreate, EventUpdate
+
+CATEGORY_LABELS = {
+    EventCategory.concert: "Music",
+    EventCategory.comedy: "Comedy",
+    EventCategory.theatre: "Theatre",
+    EventCategory.sports: "Sports",
+    EventCategory.workshop: "Workshops",
+    EventCategory.festival: "Festivals",
+    EventCategory.conference: "Conference",
+    EventCategory.other: "Other",
+}
 
 
 async def list_upcoming(session: AsyncSession, limit: int, offset: int) -> list[Event]:
     return await event_repository.list_upcoming(session, limit, offset)
+
+
+async def list_featured(session: AsyncSession, limit: int) -> list[Event]:
+    return await event_repository.list_upcoming(session, limit, 0)
+
+
+async def list_category_counts(
+    session: AsyncSession,
+) -> list[EventCategoryCount]:
+    counts = await event_repository.count_upcoming_by_category(session)
+    return [
+        EventCategoryCount(
+            category=category,
+            label=CATEGORY_LABELS[category],
+            upcoming_count=counts.get(category, 0),
+        )
+        for category in EventCategory
+    ]
 
 
 async def get_event(session: AsyncSession, event_id: int) -> Event:

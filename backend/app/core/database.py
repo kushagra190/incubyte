@@ -69,3 +69,25 @@ async def prepare_database(engine: AsyncEngine) -> None:
                 """
             )
         )
+
+
+async def migrate_event_catalog(engine: AsyncEngine) -> None:
+    category_values = ("comedy", "workshop", "festival")
+    async with engine.begin() as connection:
+        for category in category_values:
+            await connection.execute(
+                text(
+                    f"ALTER TYPE event_category ADD VALUE IF NOT EXISTS '{category}'"
+                )
+            )
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                """
+                ALTER TABLE events
+                    ADD COLUMN IF NOT EXISTS image_url VARCHAR(2048),
+                    ADD COLUMN IF NOT EXISTS performer VARCHAR(100),
+                    ADD COLUMN IF NOT EXISTS description TEXT
+                """
+            )
+        )
