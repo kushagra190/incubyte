@@ -30,6 +30,10 @@ A production-grade, security-hardened, full-stack Event Ticket Booking System bu
 | Tests    | pytest, pytest-asyncio, httpx (ASGI transport), real PostgreSQL test DB |
 | Frontend | React 18, Vite 6, Tailwind CSS 3, React Router 6, Axios, lucide-react, Recharts |
 
+## Contributors
+
+- [Kushagra Srivastava](https://github.com/kushagra190)
+
 ## Architecture
 
 ```
