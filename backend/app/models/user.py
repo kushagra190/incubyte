@@ -25,5 +25,9 @@ class User(Base):
         server_default=UserRole.user.value,
     )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    terms_accepted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    terms_version: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
     bookings: Mapped[list["Booking"]] = relationship(back_populates="user")

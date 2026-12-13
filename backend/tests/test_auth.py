@@ -1,8 +1,120 @@
+from datetime import timezone
+
 import jwt
+import pytest
+from sqlalchemy import select
 
 from app.core.config import get_settings
+from app.models.user import User
 from app.services import auth_service
 from tests.helpers import auth_headers, login_token, register_user
+
+
+@pytest.mark.parametrize("terms_accepted", [None, False], ids=["missing", "false"])
+async def test_register_requires_terms_acceptance(client, terms_accepted):
+    payload = {"email": "terms-required@example.com", "password": "Sup3rSecret!"}
+    if terms_accepted is not None:
+        payload["terms_accepted"] = terms_accepted
+
+    response = await client.post("/api/auth/register", json=payload)
+
+    assert response.status_code == 422
+
+
+async def test_register_records_server_terms_acceptance(client, session_factory):
+    response = await client.post(
+        "/api/auth/register",
+        json={
+            "email": "terms-accepted@example.com",
+            "password": "Sup3rSecret!",
+            "terms_accepted": True,
+            "terms_version": "client-selected-version",
+        },
+    )
+
+    assert response.status_code == 201
+    async with session_factory() as session:
+        user = await session.scalar(
+            select(User).where(User.email == "terms-accepted@example.com")
+        )
+
+    assert user is not None
+    assert user.terms_accepted_at is not None
+    assert user.terms_accepted_at.tzinfo is not None
+    assert user.terms_accepted_at.utcoffset() == timezone.utc.utcoffset(
+        user.terms_accepted_at
+    )
+    assert user.terms_version == "1.0"
+
+
+async def test_legacy_user_must_accept_terms_at_login_and_acceptance_is_stored(
+    client, session_factory
+):
+    email = "legacy-terms@example.com"
+    password = "Sup3rSecret!"
+    registration = await register_user(client, email, password)
+    assert registration.status_code == 201
+    async with session_factory() as session:
+        user = await session.scalar(select(User).where(User.email == email))
+        user.terms_accepted_at = None
+        user.terms_version = None
+        await session.commit()
+
+    for login_payload in (
+        {"email": email, "password": password},
+        {"email": email, "password": password, "terms_accepted": False},
+    ):
+        response = await client.post("/api/auth/login", json=login_payload)
+        assert response.status_code == 400
+        assert response.json()["detail"] == (
+            "You must accept the Terms & Conditions to continue"
+        )
+
+    response = await client.post(
+        "/api/auth/login",
+        json={"email": email, "password": password, "terms_accepted": True},
+    )
+
+    assert response.status_code == 200
+    async with session_factory() as session:
+        user = await session.scalar(select(User).where(User.email == email))
+    assert user.terms_accepted_at is not None
+    assert user.terms_accepted_at.tzinfo is not None
+    assert user.terms_version == "1.0"
+
+
+async def test_accepted_user_logs_in_without_terms_field_and_acceptance_is_immutable(
+    client, session_factory
+):
+    email = "terms-already-accepted@example.com"
+    password = "Sup3rSecret!"
+    registration = await register_user(client, email, password)
+    assert registration.status_code == 201
+
+    async with session_factory() as session:
+        user = await session.scalar(select(User).where(User.email == email))
+        accepted_at = user.terms_accepted_at
+        terms_version = user.terms_version
+
+    login_without_terms = await client.post(
+        "/api/auth/login", json={"email": email, "password": password}
+    )
+    assert login_without_terms.status_code == 200
+
+    login_declining_terms = await client.post(
+        "/api/auth/login",
+        json={
+            "email": email,
+            "password": password,
+            "terms_accepted": False,
+        },
+    )
+    assert login_declining_terms.status_code == 200
+
+    async with session_factory() as session:
+        user = await session.scalar(select(User).where(User.email == email))
+    assert user.terms_accepted_at == accepted_at
+    assert user.terms_version == terms_version == "1.0"
 
 
 async def test_register_creates_user_without_leaking_password(client):
@@ -111,7 +223,9 @@ async def test_manager_signup_waits_for_approval_and_manager_login_is_blocked(cl
     assert login_response.json()["detail"] == "Manager account is awaiting admin approval"
 
 
-async def test_google_login_verifies_identity_and_creates_account(client, monkeypatch):
+async def test_google_login_verifies_identity_and_creates_account(
+    client, session_factory, monkeypatch
+):
     settings = get_settings()
     monkeypatch.setattr(settings, "google_client_id", "test-google-client-id")
     monkeypatch.setattr(
@@ -129,6 +243,13 @@ async def test_google_login_verifies_identity_and_creates_account(client, monkey
     assert response.status_code == 200
     claims = jwt.decode(response.json()["access_token"], options={"verify_signature": False})
     assert claims["role"] == "user"
+    async with session_factory() as session:
+        user = await session.scalar(
+            select(User).where(User.email == "googleuser@example.com")
+        )
+    assert user.terms_accepted_at is not None
+    assert user.terms_accepted_at.tzinfo is not None
+    assert user.terms_version == "1.0"
     bookings = await client.get(
         "/api/bookings/me", headers=auth_headers(response.json()["access_token"])
     )

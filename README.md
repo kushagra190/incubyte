@@ -5,6 +5,8 @@ A production-grade, security-hardened, full-stack Event Ticket Booking System bu
 ## Features
 
 - Email + password registration and login with Argon2id password hashing and JWT bearer tokens (role claim included).
+- Required Terms & Conditions and Privacy Policy acceptance for email sign-up and sign-in; Google-created accounts record the acceptance version.
+- Public sample Terms and Privacy pages explain demo behavior and are explicitly not legal advice.
 - Public upcoming-events dashboard with rich search: name, venue, category, date range, price range, bounded pagination.
 - Poster-led event discovery with a featured carousel, horizontal event and performer rails, and category browsing.
 - Shareable event search with URL-backed filters for event name, performer, venue, category, date range, price, and sorting.
@@ -68,8 +70,9 @@ Request flow: `Router -> Service (business rules, transactions) -> Repository (O
 
 | Method | Endpoint | Access | Description |
 |--------|----------|--------|-------------|
-| POST | `/api/auth/register` | Public | Create candidate or request manager access (`account_type`); manager requests require approval |
-| POST | `/api/auth/login` | Public | Verify credentials and selected account type; returns JWT with `sub`, `role`, `exp` |
+| POST | `/api/auth/register` | Public | Create candidate or request manager access (`account_type`); requires `terms_accepted: true`; manager requests require approval |
+| POST | `/api/auth/login` | Public | Verify credentials and selected account type; legacy accounts must accept terms; returns JWT with `sub`, `role`, `exp` |
+| POST | `/api/auth/google` | Public | Verify Google identity; new accounts record the current terms version |
 | GET | `/api/auth/me` | Authenticated | Return the current account's public fields |
 | GET | `/api/auth/manager-applications` | Admin | List pending manager access requests |
 | POST | `/api/auth/manager-applications/{id}/approve` | Admin | Approve a manager request |
@@ -128,14 +131,19 @@ Edit `.env` and set a real `DATABASE_URL` and a strong random `SECRET_KEY` (32+ 
 
 The API listens on `http://localhost:8000` (interactive docs at `/docs`). Tables are also auto-created on application startup.
 
-For an existing database, apply the additive event-metadata migration before using the event catalog endpoints:
+For an existing database, apply the additive schema migrations:
 
 ```powershell
 ..\.venv\Scripts\python.exe -m scripts.migrate_event_metadata
+..\.venv\Scripts\python.exe -m scripts.migrate_user_terms
 ..\.venv\Scripts\python.exe -m scripts.seed_events
 ```
 
 `seed_events` is safe to rerun and inserts or refreshes 25 sample events. Their `/posters/*.jpg` paths are served from `frontend/public/posters/` by the Vite frontend.
+
+The additive `migrate_user_terms` script adds nullable `users.terms_accepted_at` (`TIMESTAMPTZ`) and `users.terms_version` (`VARCHAR(32)`) columns. It is safe to run more than once. Registration requires explicit acceptance; older accounts with no recorded acceptance must accept on their next email/password login. The server chooses the stored terms version.
+
+The `/terms` and `/privacy` pages contain sample placeholder language for this demo only. They are not legal advice and should be reviewed and replaced with approved legal text before production use.
 
 ### Google Sign-In
 
@@ -162,7 +170,7 @@ cd backend
 
 The customer dashboard lives at `/dashboard`, the approved manager workspace at `/manager`, and the admin console at `/admin`. Admin sections include the overview, manager access reviews (`/admin/managers`), event oversight (`/admin/events`), platform bookings (`/admin/bookings`), and analytics (`/admin/analytics`). The `wishlist_items` table is created by the existing startup/schema setup. Digital tickets show booking references; QR check-in is not enabled because secure server-side ticket verification is not implemented. Notification delivery and profile editing are also not currently provided by the backend.
 
-The backend tests run against a dedicated PostgreSQL database. Latest full-suite result: **117 passed**.
+The backend tests run against a dedicated PostgreSQL database. Latest full-suite result: **123 passed**.
 
 ## Screenshots
 
@@ -197,6 +205,7 @@ This project was built in collaboration with **Cline** (Claude, an AI coding age
 - **TDD loop**: the AI wrote the 85-test pytest suite first (auth, RBAC, CRUD, search, booking, cancellation, security), ran it to a failing state, then implemented the application layer until the suite was green. A real bug was caught by the first green run — a double transaction begin between the auth dependency and the booking service — and fixed by restructuring transaction ownership to the service layer.
 - **Security hardening**: Argon2id hashing, JWT validation, ownership/RBAC checks, `SELECT ... FOR UPDATE` locking, LIKE-pattern escaping, strict Pydantic schemas, CORS allowlist, security headers, rate limiting, and sanitized error responses were all implemented and then verified by dedicated security tests (tampered/expired/forged tokens, SQL-injection and LIKE-wildcard probes, 429 throttling, weak-secret startup failure).
 - **Frontend theming**: a warm ivory and burnt orange design system is applied consistently across the event, authentication, booking, checkout, and admin experiences.
+- **Terms acceptance**: GitHub Copilot assisted with the consent flows, backwards-compatible acceptance fields, and idempotent migration.
 - **Iterative debugging**: test failures and environment quirks (PostgreSQL credential discovery, dependency compatibility on Python 3.14) were diagnosed from live command output and fixed in place.
 
 **Workflow reflections**

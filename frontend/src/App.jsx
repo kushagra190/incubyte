@@ -10,6 +10,7 @@ import MyBookingsPage from "./pages/MyBookingsPage";
 import RegisterPage from "./pages/RegisterPage";
 import CheckoutPage from "./pages/CheckoutPage";
 import EventDetailsPage from "./pages/EventDetailsPage";
+import { PrivacyPage, TermsPage } from "./pages/LegalPages";
 import {
   CustomerDashboardLayout,
   CustomerNotifications,
@@ -43,6 +44,8 @@ export default function App() {
               <Route path="/events/:eventId" element={<EventDetailsPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
+              <Route path="/terms" element={<TermsPage />} />
+              <Route path="/privacy" element={<PrivacyPage />} />
               <Route
                 path="/dashboard"
                 element={
@@ -112,6 +115,8 @@ export default function App() {
               <span>Riwayaat · Event discovery and ticket booking</span>
               <nav aria-label="Footer navigation" className="flex items-center gap-4">
                 <Link to="/search" className="hover:text-content-primary">Events</Link>
+                <Link to="/terms" className="hover:text-content-primary">Terms</Link>
+                <Link to="/privacy" className="hover:text-content-primary">Privacy</Link>
                 <Link to="/login" className="hover:text-content-primary">Sign in</Link>
               </nav>
             </div>

@@ -1,7 +1,7 @@
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictBool, field_validator
 
 from app.models.user import UserRole
 
@@ -10,6 +10,7 @@ class RegisterRequest(BaseModel):
     email: EmailStr = Field(max_length=320)
     password: str = Field(min_length=8, max_length=128)
     account_type: Literal["candidate", "manager"] = "candidate"
+    terms_accepted: StrictBool
 
     @field_validator("password")
     @classmethod
@@ -20,11 +21,19 @@ class RegisterRequest(BaseModel):
             raise ValueError("Password must contain at least one digit")
         return value
 
+    @field_validator("terms_accepted")
+    @classmethod
+    def terms_must_be_accepted(cls, value: bool) -> bool:
+        if not value:
+            raise ValueError("You must accept the Terms & Conditions to continue")
+        return value
+
 
 class LoginRequest(BaseModel):
     email: EmailStr = Field(max_length=320)
     password: str = Field(min_length=1, max_length=128)
     account_type: Literal["candidate", "manager"] = "candidate"
+    terms_accepted: StrictBool | None = None
 
 
 class GoogleLoginRequest(BaseModel):

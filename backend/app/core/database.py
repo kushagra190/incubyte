@@ -91,3 +91,16 @@ async def migrate_event_catalog(engine: AsyncEngine) -> None:
                 """
             )
         )
+
+
+async def migrate_user_terms(engine: AsyncEngine) -> None:
+    async with engine.begin() as connection:
+        await connection.execute(
+            text(
+                """
+                ALTER TABLE users
+                    ADD COLUMN IF NOT EXISTS terms_accepted_at TIMESTAMPTZ,
+                    ADD COLUMN IF NOT EXISTS terms_version VARCHAR(32)
+                """
+            )
+        )

@@ -7,7 +7,12 @@ async def register_user(
 ):
     return await client.post(
         "/api/auth/register",
-        json={"email": email, "password": password, "account_type": account_type},
+        json={
+            "email": email,
+            "password": password,
+            "account_type": account_type,
+            "terms_accepted": True,
+        },
     )
 
 

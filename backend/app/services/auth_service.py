@@ -1,4 +1,5 @@
 import secrets
+from datetime import datetime, timezone
 
 from google.auth.transport.requests import Request
 from google.oauth2 import id_token
@@ -9,8 +10,9 @@ from sqlalchemy.orm import joinedload
 from starlette.concurrency import run_in_threadpool
 
 from app.core.config import get_settings
-from app.core.errors import ConflictError, NotFoundError, UnauthorizedError
+from app.core.errors import AppError, ConflictError, NotFoundError, UnauthorizedError
 from app.core.security import create_access_token, hash_password, verify_password
+from app.core.terms import TERMS_VERSION
 from app.models.manager_application import ManagerApplication
 from app.models.user import User, UserRole
 from app.repositories import user_repository
@@ -21,12 +23,23 @@ def normalize_email(email: str) -> str:
     return email.strip().lower()
 
 
+def _record_terms_acceptance(user: User) -> None:
+    if user.terms_accepted_at is None:
+        user.terms_accepted_at = datetime.now(timezone.utc)
+        user.terms_version = TERMS_VERSION
+
+
 async def register(session: AsyncSession, data: RegisterRequest) -> tuple[User, bool]:
     email = normalize_email(data.email)
     existing = await user_repository.get_by_email(session, email)
     if existing is not None:
         raise ConflictError("Email is already registered")
-    user = User(email=email, password_hash=hash_password(data.password))
+    user = User(
+        email=email,
+        password_hash=hash_password(data.password),
+        terms_accepted_at=datetime.now(timezone.utc),
+        terms_version=TERMS_VERSION,
+    )
     session.add(user)
     manager_pending = data.account_type == "manager"
     if manager_pending:
@@ -44,6 +57,11 @@ async def login(session: AsyncSession, data: LoginRequest) -> TokenResponse:
     user = await user_repository.get_by_email(session, normalize_email(data.email))
     if user is None or not verify_password(data.password, user.password_hash):
         raise UnauthorizedError("Invalid email or password")
+    if user.terms_accepted_at is None:
+        if data.terms_accepted is not True:
+            raise AppError("You must accept the Terms & Conditions to continue")
+        _record_terms_acceptance(user)
+        await session.commit()
     if user.role == UserRole.user:
         pending = await session.scalar(
             select(ManagerApplication.id).where(ManagerApplication.user_id == user.id)
@@ -123,6 +141,8 @@ async def google_login(session: AsyncSession, data: GoogleLoginRequest) -> Token
             email=normalized_email,
             password_hash=hash_password(secrets.token_urlsafe(32)),
             role=UserRole.user,
+            terms_accepted_at=datetime.now(timezone.utc),
+            terms_version=TERMS_VERSION,
         )
         session.add(user)
         try:

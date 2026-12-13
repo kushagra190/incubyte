@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import AuthLayout from "../components/AuthLayout";
+import TermsAcceptanceField from "../components/TermsAcceptanceField";
 import { Button, Input, Toast } from "../components/ui";
 import { useAuth, getRoleHomePath } from "../context/AuthContext";
 import { getApiErrorMessage } from "../utils/format";
@@ -8,6 +9,8 @@ import { getApiErrorMessage } from "../utils/format";
 const passwordRequirementsError =
   "Use at least 8 characters, including a letter and a number.";
 const passwordMismatchError = "Passwords do not match.";
+const termsRequiredError =
+  "You must accept the Terms & Conditions to continue.";
 
 export default function RegisterPage() {
   const { register, isAuthenticated, claims } = useAuth();
@@ -16,6 +19,8 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [accountType, setAccountType] = useState("candidate");
+  const [termsAccepted, setTermsAccepted] = useState(false);
+  const [termsError, setTermsError] = useState(null);
   const [error, setError] = useState(null);
   const [managerPending, setManagerPending] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -29,6 +34,10 @@ export default function RegisterPage() {
   const submit = async (event) => {
     event.preventDefault();
     setError(null);
+    if (!termsAccepted) {
+      setTermsError(termsRequiredError);
+      return;
+    }
     if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
       setError(passwordRequirementsError);
       return;
@@ -49,6 +58,12 @@ export default function RegisterPage() {
       setError(getApiErrorMessage(requestError, "Registration failed, please try again"));
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleInvalid = (event) => {
+    if (event.target.name === "terms_accepted") {
+      setTermsError(termsRequiredError);
     }
   };
 
@@ -75,7 +90,22 @@ export default function RegisterPage() {
           </Link>
         </Toast>
       ) : (
-        <form onSubmit={submit} className="mt-6 grid gap-4">
+        <form
+          onSubmit={submit}
+          onInvalidCapture={handleInvalid}
+          onKeyDown={(event) => {
+            if (
+              event.key === "Enter" &&
+              !termsAccepted &&
+              event.target.name !== "accountType" &&
+              event.target.name !== "terms_accepted"
+            ) {
+              event.preventDefault();
+              setTermsError(termsRequiredError);
+            }
+          }}
+          className="mt-6 grid gap-4"
+        >
           <fieldset>
             <legend className="mb-2 text-sm font-medium text-content-primary">
               Account type
@@ -157,7 +187,22 @@ export default function RegisterPage() {
             error !== passwordMismatchError && (
             <Toast variant="danger">{error}</Toast>
             )}
-          <Button type="submit" size="lg" loading={submitting} className="w-full">
+          <TermsAcceptanceField
+            id="register-terms-accepted"
+            checked={termsAccepted}
+            error={termsError}
+            onChange={(event) => {
+              setTermsAccepted(event.target.checked);
+              if (event.target.checked) setTermsError(null);
+            }}
+          />
+          <Button
+            type="submit"
+            size="lg"
+            loading={submitting}
+            disabled={!termsAccepted}
+            className="w-full"
+          >
             Create account
           </Button>
         </form>

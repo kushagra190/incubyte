@@ -34,11 +34,17 @@ export function AuthProvider({ children }) {
     }
   }, [token, isAuthenticated]);
 
-  const login = async (email, password, accountType = "candidate") => {
+  const login = async (
+    email,
+    password,
+    accountType = "candidate",
+    termsAccepted = false
+  ) => {
     const { data } = await api.post("/auth/login", {
       email,
       password,
       account_type: accountType,
+      terms_accepted: termsAccepted,
     });
     localStorage.setItem("token", data.access_token);
     setToken(data.access_token);
@@ -57,11 +63,12 @@ export function AuthProvider({ children }) {
       email,
       password,
       account_type: accountType,
+      terms_accepted: true,
     });
     if (data.manager_pending) {
       return { managerPending: true };
     }
-    const claims = await login(email, password);
+    const claims = await login(email, password, "candidate", true);
     return { managerPending: false, homePath: getRoleHomePath(claims?.role) };
   };
 
